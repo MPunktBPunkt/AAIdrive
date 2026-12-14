@@ -4,7 +4,7 @@ import android.util.Log
 import de.bmw.idrive.BMWRemoting
 import de.bmw.idrive.BMWRemotingServer
 import de.bmw.idrive.BaseBMWRemotingClient
-import io.bimmergestalt.idriveconnectkit.IDriveConnection
+import me.hufman.androidautoidrive.lab.LabEtch
 import io.bimmergestalt.idriveconnectkit.RHMIUtils.rhmi_setResourceCached
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
@@ -33,7 +33,7 @@ class ID5StatusbarApp(val iDriveConnectionStatus: IDriveConnectionStatus, val se
 
 	init {
 		val listener = ID5StatusbarListener()
-		carConnection = IDriveConnection.getEtchConnection(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, listener)
+		carConnection = LabEtch.open(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, listener)
 		val appCert = carAppAssets.getAppCertificate(iDriveConnectionStatus.brand ?: "").readBytes()
 		val sas_challenge = carConnection.sas_certificate(appCert)
 		val sas_login = securityAccess.signChallenge(challenge=sas_challenge)
@@ -172,7 +172,7 @@ class ID5StatusbarApp(val iDriveConnectionStatus: IDriveConnectionStatus, val se
 
 	fun disconnect() {
 		try {
-			IDriveConnection.disconnectEtchConnection(carConnection)
+			LabEtch.disconnect(carConnection)
 		} catch ( e: java.io.IOError) {
 		} catch (e: RuntimeException) {}
 	}

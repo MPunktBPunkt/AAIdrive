@@ -6,7 +6,8 @@ import de.bmw.idrive.BMWRemotingServer
 import de.bmw.idrive.BaseBMWRemotingClient
 import de.bmw.idrive.RemoteBMWRemotingServer
 import io.bimmergestalt.idriveconnectkit.CDS
-import io.bimmergestalt.idriveconnectkit.IDriveConnection
+import me.hufman.androidautoidrive.lab.LabEtch
+import me.hufman.androidautoidrive.lab.LabRemotingLog
 import io.bimmergestalt.idriveconnectkit.RHMIUtils.rhmi_setResourceCached
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
@@ -61,7 +62,7 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 	init {
 		val cdsData = CDSDataProvider()
 		val carappListener = CarAppListener(cdsData)
-		carConnection = IDriveConnection.getEtchConnection(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, carappListener)
+		carConnection = LabEtch.open(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, carappListener)
 		val appCert = carAppAssets.getAppCertificate(iDriveConnectionStatus.brand ?: "")?.readBytes() as ByteArray
 		me.hufman.androidautoidrive.security.SasWireLog.logBundle("music_app", "mergedWire", appCert)
 		val sas_challenge = carConnection.sas_certificate(appCert)
@@ -163,10 +164,15 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 
 	private fun createRhmiApp(): RHMIApplication {
 		// create the app in the car
+		LabRemotingLog.logOutbound("music", "rhmi_create", org.json.JSONObject().put("app", "me.hufman.androidautoidrive.music"))
 		rhmiHandle = carConnection.rhmi_create(null, BMWRemoting.RHMIMetaData("me.hufman.androidautoidrive.music", BMWRemoting.VersionInfo(0, 1, 0), "me.hufman.androidautoidrive.music", "me.hufman"))
+		LabRemotingLog.logRhmiResource("music", "DESCRIPTION", carAppAssets.getUiDescription())
 		carConnection.rhmi_setResourceCached(rhmiHandle, BMWRemoting.RHMIResourceType.DESCRIPTION, carAppAssets.getUiDescription())
+		LabRemotingLog.logRhmiResource("music", "TEXTDB", carAppAssets.getTextsDB(iDriveConnectionStatus.brand ?: "common"))
 		carConnection.rhmi_setResourceCached(rhmiHandle, BMWRemoting.RHMIResourceType.TEXTDB, carAppAssets.getTextsDB(iDriveConnectionStatus.brand ?: "common"))
+		LabRemotingLog.logRhmiResource("music", "IMAGEDB", carAppAssets.getImagesDB(iDriveConnectionStatus.brand ?: "common"))
 		carConnection.rhmi_setResourceCached(rhmiHandle, BMWRemoting.RHMIResourceType.IMAGEDB, carAppAssets.getImagesDB(iDriveConnectionStatus.brand ?: "common"))
+		LabRemotingLog.logOutbound("music", "rhmi_initialize", org.json.JSONObject().put("handle", rhmiHandle))
 		carConnection.rhmi_initialize(rhmiHandle)
 
 		// register for events from the car

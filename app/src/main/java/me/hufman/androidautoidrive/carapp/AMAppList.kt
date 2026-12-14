@@ -2,6 +2,8 @@ package me.hufman.androidautoidrive.carapp
 
 import android.graphics.drawable.Drawable
 import android.util.Log
+import me.hufman.androidautoidrive.lab.LabRemotingLog
+import org.json.JSONObject
 import de.bmw.idrive.BMWRemotingServer
 import me.hufman.androidautoidrive.utils.GraphicsHelpers
 import kotlin.math.min
@@ -125,13 +127,20 @@ class AMAppList<T: AMAppInfo>(val connection: BMWRemotingServer, val graphicsHel
 	private fun createAm(): Int {
 		return synchronized(connection) {
 			val handle = connection.am_create("0", "\u0000\u0000\u0000\u0000\u0000\u0002\u0000\u0000".toByteArray())
+			LabRemotingLog.logOutbound("am", "am_create", JSONObject().put("handle", handle))
 			connection.am_addAppEventHandler(handle, amIdent)
+			LabRemotingLog.logOutbound("am", "am_addAppEventHandler", JSONObject().put("handle", handle).put("ident", amIdent))
 			handle
 		}
 	}
 
 	private fun createApp(app: T) {
 		Log.d(TAG, "Creating am app for app ${app.name}")
+		LabRemotingLog.logOutbound(
+			"am",
+			"am_registerApp",
+			JSONObject().put("handle", amHandle).put("appId", app.amAppIdentifier).put("name", app.name),
+		)
 		connection.am_registerApp(amHandle, app.amAppIdentifier, getAMInfo(app))
 	}
 }

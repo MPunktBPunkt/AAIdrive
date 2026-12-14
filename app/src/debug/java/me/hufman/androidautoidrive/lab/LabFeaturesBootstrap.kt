@@ -7,21 +7,33 @@ import android.widget.Button
 import me.hufman.androidautoidrive.R
 
 object LabFeaturesBootstrap {
-    private var capture: SasWireLabCapture? = null
+    private var sasCapture: SasWireLabCapture? = null
+    private var diagnosticsCapture: LabDiagnosticsCapture? = null
 
     fun sasCapture(context: Context): SasWireLabCapture {
-        val existing = capture
+        val existing = sasCapture
         if (existing != null) {
             return existing
         }
         return SasWireLabCapture(context).also {
-            capture = it
+            sasCapture = it
             me.hufman.androidautoidrive.security.SasWireLog.labCapture = it
         }
     }
 
+    fun diagnosticsCapture(context: Context): LabDiagnosticsCapture {
+        val existing = diagnosticsCapture
+        if (existing != null) {
+            return existing
+        }
+        return LabDiagnosticsCapture(context).also { diagnosticsCapture = it }
+    }
+
     fun init(context: Context) {
         val app = context.applicationContext
+        val diagnostics = diagnosticsCapture(app)
+        LabRemotingLog.journal = diagnostics
+        LabConnectionHooks.wrapClient = LabRemotingProxy::wrapClient
         sasCapture(app)
         LabFeatures.registerSupportLabButton { parent ->
             val button = Button(parent.context).apply {

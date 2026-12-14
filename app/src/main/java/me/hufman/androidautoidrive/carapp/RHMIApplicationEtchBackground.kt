@@ -4,6 +4,7 @@ import de.bmw.idrive.BMWRemoting
 import de.bmw.idrive.RemoteBMWRemotingServer
 import de.bmw.idrive.ValueFactoryBMWRemoting
 import io.bimmergestalt.idriveconnectkit.rhmi.*
+import me.hufman.androidautoidrive.lab.LabRemotingLog
 import org.apache.etch.bindings.java.support.Mailbox
 import java.lang.Exception
 import java.util.*
@@ -66,6 +67,7 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 			modelData.remove(modelId)
 		}
 		if (ignoreUpdates) return
+		LabRemotingLog.logRhmiSetData("rhmi_bg", modelId, summarizeRhmiValue(value))
 		// wait for previous sets of this model to finish
 		fence(synchronized(this) { pendingModels[modelId] })
 
@@ -97,7 +99,22 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 	}
 	override fun getProperty(componentId: Int, propertyId: Int): Any? = propertyData[componentId]?.get(propertyId)
 
+	private fun summarizeRhmiValue(value: Any?): String {
+		return when (value) {
+			null -> "null"
+			is Int -> "int:$value"
+			is ByteArray -> "bytes:${value.size}"
+			is BMWRemoting.RHMIResourceIdentifier -> "resourceId:${value.id}"
+			else -> value.javaClass.simpleName + ":" + value.toString().take(80)
+		}
+	}
+
 	override fun triggerHMIEvent(eventId: Int, args: Map<Any, Any?>) {
+		LabRemotingLog.logOutbound(
+			"rhmi_bg",
+			"rhmi_triggerEvent",
+			org.json.JSONObject().put("eventId", eventId).put("argKeys", args.keys.joinToString(",")),
+		)
 		fence()
 		val mailbox = synchronized(remoteServer) {
 			this.remoteServer._async._begin_rhmi_triggerEvent(rhmiHandle, eventId, args)

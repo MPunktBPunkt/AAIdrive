@@ -2,6 +2,7 @@ package me.hufman.androidautoidrive.carapp.maps
 
 import android.hardware.display.VirtualDisplay
 import android.util.Log
+import me.hufman.androidautoidrive.lab.LabScreenMirrorLog
 import io.bimmergestalt.idriveconnectkit.RHMIDimensions
 import io.bimmergestalt.idriveconnectkit.android.CarAppAssetResources
 import me.hufman.androidautoidrive.*
@@ -32,6 +33,7 @@ class MapAppService: CarAppService() {
 		val carLocationProvider = CdsLocationProvider(cdsData, false)
 		val mapAppMode = MapAppMode.build(RHMIDimensions.create(carInformation.capabilities), MutableAppSettingsReceiver(this, handler), cdsData, MusicAppMode.TRANSPORT_PORTS.fromPort(iDriveConnectionStatus.port) ?: MusicAppMode.TRANSPORT_PORTS.BT)
 		this.mapAppMode = mapAppMode
+		LabScreenMirrorLog.pipeline("virtual_display_start", mapAppMode.maxWidth, mapAppMode.maxHeight)
 		val mapScreenCapture = VirtualDisplayScreenCapture.build(mapAppMode)
 		this.mapScreenCapture = mapScreenCapture
 		val virtualDisplay = VirtualDisplayScreenCapture.createVirtualDisplay(applicationContext, mapScreenCapture.imageCapture, 250)

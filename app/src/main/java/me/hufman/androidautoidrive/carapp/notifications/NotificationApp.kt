@@ -11,7 +11,7 @@ import de.bmw.idrive.BMWRemotingServer
 import de.bmw.idrive.BaseBMWRemotingClient
 import de.bmw.idrive.RemoteBMWRemotingServer
 import io.bimmergestalt.idriveconnectkit.CDS
-import io.bimmergestalt.idriveconnectkit.IDriveConnection
+import me.hufman.androidautoidrive.lab.LabEtch
 import io.bimmergestalt.idriveconnectkit.RHMIUtils.rhmi_setResourceCached
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
@@ -68,7 +68,7 @@ class NotificationApp(val iDriveConnectionStatus: IDriveConnectionStatus, val se
 	init {
 		val cdsData = CDSDataProvider()
 		carappListener = CarAppListener(cdsData)
-		carConnection = IDriveConnection.getEtchConnection(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, carappListener)
+		carConnection = LabEtch.open(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, carappListener)
 		val appCert = carAppAssets.getAppCertificate(iDriveConnectionStatus.brand ?: "")?.readBytes() as ByteArray
 		val sas_challenge = carConnection.sas_certificate(appCert)
 		val sas_login = securityAccess.signChallenge(challenge=sas_challenge)
@@ -353,7 +353,7 @@ class NotificationApp(val iDriveConnectionStatus: IDriveConnectionStatus, val se
 	fun disconnect() {
 		try {
 			Log.i(TAG, "Trying to shut down etch connection")
-			IDriveConnection.disconnectEtchConnection(carConnection)
+			LabEtch.disconnect(carConnection)
 		} catch ( e: java.io.IOError) {
 		} catch (e: RuntimeException) {}
 	}

@@ -2,7 +2,7 @@ package me.hufman.androidautoidrive
 
 import de.bmw.idrive.BMWRemotingServer
 import de.bmw.idrive.BaseBMWRemotingClient
-import io.bimmergestalt.idriveconnectkit.IDriveConnection
+import me.hufman.androidautoidrive.lab.LabEtch
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
 import io.bimmergestalt.idriveconnectkit.android.security.SecurityAccess
@@ -18,8 +18,11 @@ class CarInformationDiscovery(iDriveConnectionStatus: IDriveConnectionStatus, se
 
 	init {
 		carappListener = CarAppListener(listener)
-		carConnection = IDriveConnection.getEtchConnection(iDriveConnectionStatus.host
-				?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, carappListener)
+		carConnection = LabEtch.open(
+			iDriveConnectionStatus.host ?: "127.0.0.1",
+			iDriveConnectionStatus.port ?: 8003,
+			carappListener,
+		)
 		val appCert = carAppAssets.getAppCertificate(iDriveConnectionStatus.brand
 				?: "")?.readBytes() as ByteArray
 		val sas_challenge = carConnection.sas_certificate(appCert)
@@ -66,7 +69,7 @@ class CarInformationDiscovery(iDriveConnectionStatus: IDriveConnectionStatus, se
 
 	fun onDestroy() {
 		try {
-			IDriveConnection.disconnectEtchConnection(carConnection)
+			LabEtch.disconnect(carConnection)
 		} catch (e: Exception) {}
 		listener.onCdsConnection(null)
 	}

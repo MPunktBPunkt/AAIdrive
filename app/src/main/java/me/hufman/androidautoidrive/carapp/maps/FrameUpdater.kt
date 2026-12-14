@@ -5,6 +5,7 @@ import android.media.ImageReader
 import android.os.Handler
 import android.util.Log
 import de.bmw.idrive.BMWRemoting
+import me.hufman.androidautoidrive.lab.LabScreenMirrorLog
 import io.bimmergestalt.idriveconnectkit.rhmi.RHMIModel
 
 interface FrameModeListener {
@@ -20,6 +21,7 @@ class FrameUpdater(val display: VirtualDisplayScreenCapture, val modeListener: F
 	fun start(handler: Handler) {
 		this.handler = handler
 		Log.i(TAG, "Starting FrameUpdater thread with handler $handler")
+		LabScreenMirrorLog.pipeline("frame_updater_start")
 		display.registerImageListener(ImageReader.OnImageAvailableListener // Called from the UI thread to say a new image is available
 		{
 			// let the car thread consume the image
@@ -53,6 +55,7 @@ class FrameUpdater(val display: VirtualDisplayScreenCapture, val modeListener: F
 	fun showWindow(width: Int, height: Int, destination: RHMIModel) {
 		this.destination = destination
 		Log.i(TAG, "Changing map mode to $width x $height")
+		LabScreenMirrorLog.pipeline("show_window", width, height)
 		display.changeImageSize(width, height)
 		modeListener?.onResume()
 	}
@@ -65,6 +68,13 @@ class FrameUpdater(val display: VirtualDisplayScreenCapture, val modeListener: F
 
 	private fun sendImage(bitmap: Bitmap) {
 		val imageData = display.compressBitmap(bitmap)
+		val destLabel = when (val destination = this.destination) {
+			is RHMIModel.RaImageModel -> "RaImageModel:${destination.id}"
+			is RHMIModel.RaListModel -> "RaListModel:${destination.id}"
+			null -> "none"
+			else -> destination.javaClass.simpleName
+		}
+		LabScreenMirrorLog.frameSent(bitmap.width, bitmap.height, imageData.size, destLabel)
 		try {
 			val destination = this.destination
 			if (destination is RHMIModel.RaImageModel) {

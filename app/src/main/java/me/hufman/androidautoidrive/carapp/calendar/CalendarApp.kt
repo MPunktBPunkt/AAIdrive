@@ -5,7 +5,7 @@ import de.bmw.idrive.BMWRemoting
 import de.bmw.idrive.BMWRemotingServer
 import de.bmw.idrive.BaseBMWRemotingClient
 import io.bimmergestalt.idriveconnectkit.CDS
-import io.bimmergestalt.idriveconnectkit.IDriveConnection
+import me.hufman.androidautoidrive.lab.LabEtch
 import io.bimmergestalt.idriveconnectkit.RHMIUtils.rhmi_setResourceCached
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
@@ -44,7 +44,7 @@ class CalendarApp(iDriveConnectionStatus: IDriveConnectionStatus, securityAccess
 	init {
 		val cdsData = CDSDataProvider()
 		val listener = CalendarAppCarListener(cdsData)
-		carConnection = IDriveConnection.getEtchConnection(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, listener)
+		carConnection = LabEtch.open(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, listener)
 		val appCert = carAppResources.getAppCertificate(iDriveConnectionStatus.brand ?: "")!!.readBytes()
 		val sas_challenge = carConnection.sas_certificate(appCert)
 		val sas_login = securityAccess.signChallenge(challenge=sas_challenge)
@@ -155,7 +155,7 @@ class CalendarApp(iDriveConnectionStatus: IDriveConnectionStatus, securityAccess
 
 	fun disconnect() {
 		try {
-			IDriveConnection.disconnectEtchConnection(carConnection)
+			LabEtch.disconnect(carConnection)
 		} catch ( e: java.io.IOError) {
 		} catch (e: RuntimeException) {}
 	}

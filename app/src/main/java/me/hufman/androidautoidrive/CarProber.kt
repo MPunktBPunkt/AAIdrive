@@ -5,7 +5,8 @@ import android.os.HandlerThread
 import android.util.Log
 import de.bmw.idrive.BMWRemotingServer
 import de.bmw.idrive.BaseBMWRemotingClient
-import io.bimmergestalt.idriveconnectkit.IDriveConnection
+import me.hufman.androidautoidrive.lab.LabEtch
+import me.hufman.androidautoidrive.lab.LabRemotingLog
 import io.bimmergestalt.idriveconnectkit.android.CertMangling
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
 import io.bimmergestalt.idriveconnectkit.android.security.SecurityAccess
@@ -139,13 +140,17 @@ class CarProber(val securityAccess: SecurityAccess, val settings: AppSettings, v
 				me.hufman.androidautoidrive.security.SasWireLog.logBundle("carprober", "bmwSide_$brand", bmwSide)
 				val signedCert = CertMangling.mergeBMWCert(cert, bmwSide)
 				me.hufman.androidautoidrive.security.SasWireLog.logBundle("carprober", "mergedWire_$brand", signedCert)
-				val conn = IDriveConnection.getEtchConnection(host, port, BaseBMWRemotingClient())
+				val conn = LabEtch.open(host, port, BaseBMWRemotingClient())
+				LabRemotingLog.logOutbound("carprober", "sas_certificate", org.json.JSONObject().put("certBytes", signedCert.size))
 				val sas_challenge = conn.sas_certificate(signedCert)
 				me.hufman.androidautoidrive.security.SasWireLog.logChallenge("carprober", sas_challenge)
 				val sas_login = securityAccess.signChallenge(challenge = sas_challenge)
 				me.hufman.androidautoidrive.security.SasWireLog.logSignResponse("carprober", sas_login)
+				LabRemotingLog.logOutbound("carprober", "sas_login", org.json.JSONObject().put("responseBytes", sas_login?.size ?: 0))
 				conn.sas_login(sas_login)
+				LabRemotingLog.logOutbound("carprober", "rhmi_getCapabilities", org.json.JSONObject())
 				val capabilities = conn.rhmi_getCapabilities("", 255)
+				LabRemotingLog.logCapabilities("carprober", capabilities)
 				carConnection = conn
 
 				val vehicleType = capabilities["vehicle.type"] as? String?

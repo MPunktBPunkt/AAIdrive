@@ -66,26 +66,29 @@ class LabUpdateActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.lab_send_sas).setOnClickListener {
-            val capture = LabFeaturesBootstrap.sasCapture(this)
-            if (!capture.hasPayload()) {
+            val lab = LabFeaturesBootstrap.diagnosticsCapture(this)
+            LabFeaturesBootstrap.sasCapture(this)
+            if (!lab.hasPayload()) {
                 status.text =
-                    "Noch keine SAS-Daten — zuerst mit Auto verbinden (myBMW-Tunnel), dann erneut senden."
+                    "Noch keine Lab-Daten — mit Auto verbinden (myBMW), Menü/Karte nutzen, dann erneut senden."
                 return@setOnClickListener
             }
             runSftp(status) { channel ->
                 channel.ensureLabDrop()
-                val stamp = SasWireLabCapture.uploadStamp()
-                val remoteDir = SasWireLabCapture.inboxRemoteDir(stamp)
-                val names = capture.relativeFiles()
-                for (name in names) {
-                    channel.putFile("$remoteDir/$name", File(capture.directory, name))
+                val stamp = LabDiagnosticsCapture.uploadStamp()
+                val remoteDir = LabDiagnosticsCapture.inboxRemoteDir(stamp)
+                val names = lab.relativeFiles()
+                for (rel in names) {
+                    channel.putFile("$remoteDir/$rel", File(lab.root, rel))
                 }
                 channel.putText(
                     "$remoteDir/README.txt",
-                    "AAIdrive labdbg SAS wire export. PKCS#7: last-wire-bundle.p7b; Journal: sas-wire-journal.jsonl\n",
+                    "AAIdrive labdbg export. remoting-journal.jsonl (RHMI/AM/AV RPC), " +
+                        "screen-mirror-journal.jsonl (Karten-Frames), rhmi/ (Capabilities + Resources), " +
+                        "sas-wire/ (PKCS#7 SAS).\n",
                 )
-                capture.refreshManifestNote("uploaded to $remoteDir")
-                "SAS-Diagnose gesendet → $remoteDir (${names.size} Dateien)."
+                lab.refreshManifestNote("uploaded to $remoteDir")
+                "Lab-Diagnose gesendet → $remoteDir (${names.size} Dateien)."
             }
         }
 
