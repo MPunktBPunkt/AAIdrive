@@ -134,10 +134,16 @@ class CarProber(val securityAccess: SecurityAccess, val settings: AppSettings, v
 					"mini" -> miniCert
 					else -> j29Cert
 				} ?: continue       // j29Cert is optional cdsBaseApp from MyBMW
-				val signedCert = CertMangling.mergeBMWCert(cert, securityAccess.fetchBMWCerts(brandHint = brand))
+				val bmwSide = securityAccess.fetchBMWCerts(brandHint = brand)
+				me.hufman.androidautoidrive.security.SasWireLog.logBundle("carprober", "appRaw_$brand", cert)
+				me.hufman.androidautoidrive.security.SasWireLog.logBundle("carprober", "bmwSide_$brand", bmwSide)
+				val signedCert = CertMangling.mergeBMWCert(cert, bmwSide)
+				me.hufman.androidautoidrive.security.SasWireLog.logBundle("carprober", "mergedWire_$brand", signedCert)
 				val conn = IDriveConnection.getEtchConnection(host, port, BaseBMWRemotingClient())
 				val sas_challenge = conn.sas_certificate(signedCert)
+				me.hufman.androidautoidrive.security.SasWireLog.logChallenge("carprober", sas_challenge)
 				val sas_login = securityAccess.signChallenge(challenge = sas_challenge)
+				me.hufman.androidautoidrive.security.SasWireLog.logSignResponse("carprober", sas_login)
 				conn.sas_login(sas_login)
 				val capabilities = conn.rhmi_getCapabilities("", 255)
 				carConnection = conn

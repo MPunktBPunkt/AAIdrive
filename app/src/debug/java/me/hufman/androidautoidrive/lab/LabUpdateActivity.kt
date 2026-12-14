@@ -1,0 +1,134 @@
+package me.hufman.androidautoidrive.lab
+
+import android.os.Bundle
+import android.widget.Button
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.textfield.TextInputEditText
+import com.jcraft.jsch.SftpException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.hufman.androidautoidrive.R
+import java.io.File
+
+class LabUpdateActivity : AppCompatActivity() {
+    private val store by lazy { LabServerStore(this) }
+    private val sftp by lazy { LabSftp(File(filesDir, "secrets/lab_known_hosts")) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setTitle(R.string.lab_update_title)
+        setContentView(R.layout.activity_lab_update)
+
+        val hostField = findViewById<TextInputEditText>(R.id.lab_host)
+        val portField = findViewById<TextInputEditText>(R.id.lab_port)
+        val userField = findViewById<TextInputEditText>(R.id.lab_user)
+        val passwordField = findViewById<TextInputEditText>(R.id.lab_password)
+        val status = findViewById<TextView>(R.id.lab_status)
+
+        val config = store.read()
+        hostField.setText(config.host)
+        portField.setText(config.port.toString())
+        userField.setText(config.username)
+        if (config.hasPassword) {
+            passwordField.hint = getString(R.string.lab_update_password_set)
+        }
+
+        findViewById<Button>(R.id.lab_save).setOnClickListener {
+            val port = portField.text?.toString()?.toIntOrNull()
+            if (port == null || port !in 1..65535) {
+                status.text = "Port muss zwischen 1 und 65535 liegen."
+                return@setOnClickListener
+            }
+            val password = passwordField.text?.toString()?.toCharArray() ?: CharArray(0)
+            passwordField.text?.clear()
+            store.save(
+                host = hostField.text?.toString().orEmpty(),
+                port = port,
+                username = userField.text?.toString().orEmpty(),
+                password = password.takeIf { it.isNotEmpty() },
+            )
+            password.fill('\u0000')
+            status.text = "Gespeichert."
+            if (store.read().hasPassword) {
+                passwordField.hint = getString(R.string.lab_update_password_set)
+            }
+        }
+
+        findViewById<Button>(R.id.lab_test).setOnClickListener {
+            runSftp(status) { channel ->
+                channel.ensureLabDrop()
+                channel.lstat(LabDistPaths.REMOTE_APK)
+                "SFTP ok — Inbox und ${LabDistPaths.REMOTE_APK} erreichbar."
+            }
+        }
+
+        findViewById<Button>(R.id.lab_send_sas).setOnClickListener {
+            val capture = LabFeaturesBootstrap.sasCapture(this)
+            if (!capture.hasPayload()) {
+                status.text =
+                    "Noch keine SAS-Daten — zuerst mit Auto verbinden (myBMW-Tunnel), dann erneut senden."
+                return@setOnClickListener
+            }
+            runSftp(status) { channel ->
+                channel.ensureLabDrop()
+                val stamp = SasWireLabCapture.uploadStamp()
+                val remoteDir = SasWireLabCapture.inboxRemoteDir(stamp)
+                val names = capture.relativeFiles()
+                for (name in names) {
+                    channel.putFile("$remoteDir/$name", File(capture.directory, name))
+                }
+                channel.putText(
+                    "$remoteDir/README.txt",
+                    "AAIdrive labdbg SAS wire export. PKCS#7: last-wire-bundle.p7b; Journal: sas-wire-journal.jsonl\n",
+                )
+                capture.refreshManifestNote("uploaded to $remoteDir")
+                "SAS-Diagnose gesendet → $remoteDir (${names.size} Dateien)."
+            }
+        }
+
+        findViewById<Button>(R.id.lab_fetch_update).setOnClickListener {
+            runSftp(status) { channel ->
+                val destination = File(cacheDir, "updates/AAIdrive-labdbg-debug.apk")
+                try {
+                    channel.fetch(LabDistPaths.REMOTE_APK, destination)
+                } catch (error: SftpException) {
+                    if (error.missingRemoteFile()) {
+                        return@runSftp "Auf dem Server fehlt ${LabDistPaths.REMOTE_APK}. Zuerst am Research-Host bauen/publizieren."
+                    }
+                    throw error
+                }
+                LabApkInstall.start(this, destination)
+            }
+        }
+    }
+
+    private fun runSftp(status: TextView, block: (com.jcraft.jsch.ChannelSftp) -> String) {
+        status.text = getString(R.string.lab_update_working)
+        lifecycleScope.launch {
+            val message = withContext(Dispatchers.IO) {
+                val config = store.read()
+                if (config.host.isBlank() || config.username.isBlank() || !config.hasPassword) {
+                    return@withContext "Zuerst Host, Benutzer und Passwort speichern."
+                }
+                val password = runCatching { store.password() }.getOrElse { error ->
+                    return@withContext error.message ?: "Passwort nicht lesbar"
+                }
+                try {
+                    sftp.use(
+                        LabSftp.Endpoint(config.host, config.port, config.username, password),
+                    ) { channel ->
+                        block(channel)
+                    }
+                } catch (error: Exception) {
+                    error.message ?: error.javaClass.simpleName
+                } finally {
+                    password.fill('\u0000')
+                }
+            }
+            status.text = message
+        }
+    }
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AAIdrive Lab</string>
+    <string name="btn_lab_ssh_update">Lab-Update holen (SSH)</string>
+    <string name="btn_lab_send_sas">SAS-Diagnose senden (SSH)</string>
+    <string name="lab_update_title">Research-Host (SSH)</string>
+    <string name="lab_update_intro">Passwort-SFTP zum Home des SSH-Kontos auf dem Debian Research-Host. Update lädt idrive-lab/dist/AAIdrive-labdbg-debug.apk. Nach einer Fahrzeugverbindung sendet SAS-Diagnose PKCS#7 und Journal nach idrive-lab/inbox/aaidrive-sas-*.</string>
+    <string name="lab_update_host">Host / IP</string>
+    <string name="lab_update_port">Port</string>
+    <string name="lab_update_user">Benutzer</string>
+    <string name="lab_update_password">Passwort</string>
+    <string name="lab_update_password_set">Passwort (gesetzt)</string>
+    <string name="lab_update_save">Speichern</string>
+    <string name="lab_update_test">Test</string>
+    <string name="lab_update_working">Verbindung…</string>
+</resources>

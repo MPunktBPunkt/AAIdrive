@@ -63,8 +63,11 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 		val carappListener = CarAppListener(cdsData)
 		carConnection = IDriveConnection.getEtchConnection(iDriveConnectionStatus.host ?: "127.0.0.1", iDriveConnectionStatus.port ?: 8003, carappListener)
 		val appCert = carAppAssets.getAppCertificate(iDriveConnectionStatus.brand ?: "")?.readBytes() as ByteArray
+		me.hufman.androidautoidrive.security.SasWireLog.logBundle("music_app", "mergedWire", appCert)
 		val sas_challenge = carConnection.sas_certificate(appCert)
+		me.hufman.androidautoidrive.security.SasWireLog.logChallenge("music_app", sas_challenge)
 		val sas_login = securityAccess.signChallenge(challenge=sas_challenge)
+		me.hufman.androidautoidrive.security.SasWireLog.logSignResponse("music_app", sas_login)
 		carConnection.sas_login(sas_login)
 		carappListener.server = carConnection
 

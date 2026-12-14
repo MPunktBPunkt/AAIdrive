@@ -15,6 +15,7 @@
 /external
 /app/src/test/resources/*.xml
 .externalNativeBuild
+.lab-cache/
 sentry.properties
 _site
 .sass-cache

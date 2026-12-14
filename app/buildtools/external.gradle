@@ -80,6 +80,12 @@ def OptionalRHMI = ["BMWMine", "MyBMW"]
 // extract RHMI resources from official apps
 task confirmRHMIResources() {
     doFirst {
+        def smartthingsProbe = file("src/main/assets/carapplications/smartthings/smartthings.p7b")
+        def multimediaProbe = file("src/main/assets/carapplications/multimedia/rhmi/bmw/multimedia.p7b")
+        if (smartthingsProbe.exists() && multimediaProbe.exists()) {
+            logger.lifecycle("RHMI carapplications already present — skipping external APK lookup (lab/debug build)")
+            return
+        }
         def found = [
                 "BMW Connected Classic": new FileNameByRegexFinder().getFileNames(file("../external").toString(), /(?i)bmw.*connected.*classic.*\.apk/),
                 "BMW Connected": new FileNameByRegexFinder().getFileNames(file("../external").toString(), /(?i)bmw.*connected.*\.apk/),

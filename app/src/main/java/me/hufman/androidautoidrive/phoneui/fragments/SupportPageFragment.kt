@@ -4,7 +4,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import androidx.fragment.app.Fragment
+import me.hufman.androidautoidrive.lab.LabFeatures
 import me.hufman.androidautoidrive.databinding.SupportPageBinding
 import me.hufman.androidautoidrive.phoneui.controllers.SupportPageController
 import me.hufman.androidautoidrive.phoneui.viewmodels.SupportPageModel
@@ -17,6 +20,10 @@ class SupportPageFragment: Fragment() {
 		binding.lifecycleOwner = viewLifecycleOwner
 		binding.viewModel = viewModel
 		binding.controller = SupportPageController()
+		val column = (binding.root as? ScrollView)?.getChildAt(0) as? LinearLayout
+		if (column != null) {
+			LabFeatures.attachSupportLabButton(column)
+		}
 		return binding.root
 	}
 }

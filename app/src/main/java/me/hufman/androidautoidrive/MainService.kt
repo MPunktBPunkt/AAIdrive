@@ -106,6 +106,18 @@ class MainService: Service() {
 	override fun onCreate() {
 		super.onCreate()
 
+		if (BuildConfig.SAS_USE_RELEASE_OEM_PACKAGE) {
+			SecurityAccess.customPackageName = "me.hufman.androidautoidrive"
+		}
+		if (BuildConfig.SAS_WIRE_DEBUG) {
+			me.hufman.androidautoidrive.lab.LabFeaturesBootstrap.init(applicationContext)
+			me.hufman.androidautoidrive.security.SasWireLog.logContext(
+				"main_service",
+				BuildConfig.APPLICATION_ID,
+				SecurityAccess.customPackageName ?: BuildConfig.APPLICATION_ID,
+			)
+		}
+
 		backgroundInterruptionDetection.detectKilledPreviously()
 
 		// only register listeners a single time

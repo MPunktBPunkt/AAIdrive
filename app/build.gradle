@@ -77,6 +77,9 @@ android {
 
         // show the donation information, which is not allowed in the play store
         buildConfigField "boolean", "SHOW_DONATION", "true"
+
+        buildConfigField "boolean", "SAS_WIRE_DEBUG", "false"
+        buildConfigField "boolean", "SAS_USE_RELEASE_OEM_PACKAGE", "false"
     }
 
     signingConfigs {
@@ -117,6 +120,10 @@ android {
             signingConfig signingConfigs.release
         }
         debug {
+            applicationIdSuffix ".labdbg"
+            versionNameSuffix "-labdbg"
+            buildConfigField "boolean", "SAS_WIRE_DEBUG", "true"
+            buildConfigField "boolean", "SAS_USE_RELEASE_OEM_PACKAGE", "true"
             if (runProguardInDebug || isRunningOnCI) {        // make sure to run tests against minified code in CI, but local dev can be fast
                 postprocessing {
                     removeUnusedCode true
@@ -197,7 +204,7 @@ android {
     applicationVariants.configureEach { variant ->
         if (!variant.buildType.isDebuggable() && variant.mergedFlavor.versionCode == 1) {
             def assembleTaskName = "assemble${variant.name.capitalize()}"
-            tasks.named(assembleTaskName).dependsOn(assertGit)
+            tasks.named(assembleTaskName).configure { dependsOn(assertGit) }
         }
     }
 
@@ -351,6 +358,8 @@ dependencies {
 
     sentryImplementation 'io.sentry:sentry-android:1.7.16'
     sentryImplementation 'org.slf4j:slf4j-nop:1.7.25'
+
+    debugImplementation 'com.github.mwiede:jsch:0.2.23'
 }
 java {
     toolchain {
