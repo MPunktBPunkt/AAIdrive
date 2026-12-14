@@ -88,7 +88,8 @@ class LabUpdateActivity : AppCompatActivity() {
                         "sas-wire/ (PKCS#7 SAS).\n",
                 )
                 lab.refreshManifestNote("uploaded to $remoteDir")
-                "Lab-Diagnose gesendet → $remoteDir (${names.size} Dateien)."
+                lab.rotateJournalsAfterUpload()
+                "Lab-Diagnose gesendet → $remoteDir (${names.size} Dateien). Journals rotiert."
             }
         }
 

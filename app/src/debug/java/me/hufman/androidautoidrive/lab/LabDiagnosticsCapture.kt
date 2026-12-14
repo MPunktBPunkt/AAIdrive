@@ -95,6 +95,33 @@ class LabDiagnosticsCapture(context: Context) : LabRemotingLog.Journal {
         return paths.sorted()
     }
 
+    /**
+     * After a successful SFTP upload, truncate rolling journals so the next car session
+     * does not append to the same inbox-sized files (F20 lab: missing screen-mirror rotation).
+     */
+    fun rotateJournalsAfterUpload() {
+        root.mkdirs()
+        val stamp = uploadStamp()
+        val archive = root.resolve("upload-archive").resolve(stamp)
+        archive.mkdirs()
+        for (relative in listOf(
+            "remoting-journal.jsonl",
+            "screen-mirror-journal.jsonl",
+            "sas-wire/sas-wire-journal.jsonl",
+        )) {
+            val file = root.resolve(relative)
+            if (!file.isFile || file.length() == 0L) {
+                continue
+            }
+            file.parentFile?.mkdirs()
+            val archived = archive.resolve(relative)
+            archived.parentFile?.mkdirs()
+            file.copyTo(archived, overwrite = true)
+            file.writeText("")
+        }
+        refreshManifestNote("rotated journals after upload → upload-archive/$stamp")
+    }
+
     fun refreshManifestNote(note: String) {
         val file = root.resolve("manifest.json")
         if (!file.isFile) {

@@ -34,6 +34,10 @@ class MainService: Service() {
 	companion object {
 		const val TAG = "MainService"
 
+		/** Manifest activity-alias class names; independent of [BuildConfig.APPLICATION_ID] suffixes. */
+		private const val NAV_LISTENER_BMW = "me.hufman.androidautoidrive.phoneui.NavActivityBMW"
+		private const val NAV_LISTENER_MINI = "me.hufman.androidautoidrive.phoneui.NavActivityMINI"
+
 		const val ACTION_START = "me.hufman.androidautoidrive.MainService.start"
 		const val ACTION_STOP = "me.hufman.androidautoidrive.MainService.stop"
 		const val ACTION_SERVICE_MODULE = "me.hufman.androidautoidrive.carconnection.service"
@@ -484,12 +488,12 @@ class MainService: Service() {
 		if (carInformationObserver.capabilities["navi"] == "true") {
 			if (iDriveConnectionReceiver.brand?.lowercase(Locale.ROOT) == "bmw") {
 				packageManager.setComponentEnabledSetting(
-						ComponentName(BuildConfig.APPLICATION_ID, "${BuildConfig.APPLICATION_ID}.phoneui.NavActivityBMW"),
+						ComponentName(BuildConfig.APPLICATION_ID, NAV_LISTENER_BMW),
 						PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
 				)
 			} else if (iDriveConnectionReceiver.brand?.lowercase(Locale.ROOT) == "mini") {
 				packageManager.setComponentEnabledSetting(
-						ComponentName(BuildConfig.APPLICATION_ID, "${BuildConfig.APPLICATION_ID}.phoneui.NavActivityMINI"),
+						ComponentName(BuildConfig.APPLICATION_ID, NAV_LISTENER_MINI),
 						PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
 				)
 			}
@@ -498,11 +502,11 @@ class MainService: Service() {
 
 	fun stopNavigationListener() {
 		packageManager.setComponentEnabledSetting(
-				ComponentName(BuildConfig.APPLICATION_ID, "${BuildConfig.APPLICATION_ID}.phoneui.NavActivityBMW"),
+				ComponentName(BuildConfig.APPLICATION_ID, NAV_LISTENER_BMW),
 				PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP
 		)
 		packageManager.setComponentEnabledSetting(
-				ComponentName(BuildConfig.APPLICATION_ID, "${BuildConfig.APPLICATION_ID}.phoneui.NavActivityMINI"),
+				ComponentName(BuildConfig.APPLICATION_ID, NAV_LISTENER_MINI),
 				PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP
 		)
 	}
