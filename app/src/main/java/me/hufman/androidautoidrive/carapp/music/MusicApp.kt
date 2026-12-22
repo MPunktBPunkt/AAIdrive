@@ -23,7 +23,10 @@ import me.hufman.androidautoidrive.cds.CDSDataProvider
 import me.hufman.androidautoidrive.cds.CDSEventHandler
 import me.hufman.androidautoidrive.cds.onPropertyChangedEvent
 import me.hufman.androidautoidrive.cds.subscriptions
+import me.hufman.androidautoidrive.lab.LabMusicDiagnostics
 import me.hufman.androidautoidrive.music.MusicAppDiscovery
+import me.hufman.androidautoidrive.music.MusicSessions
+import me.hufman.androidautoidrive.music.controllers.SpotifyAppController
 import me.hufman.androidautoidrive.music.MusicAppInfo
 import me.hufman.androidautoidrive.music.MusicController
 import me.hufman.androidautoidrive.utils.GraphicsHelpers
@@ -156,6 +159,7 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 			}
 		}
 		musicAppDiscovery.discoverApps()    // trigger the discovery, to show the apps when the handler starts running
+		musicAppDiscovery.probeApps(false)  // car link: probe like phone UI refresh (was UI-only before)
 
 		musicController.listener = Runnable {
 			redraw()
@@ -233,6 +237,16 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 			}
 		}
 		amAppList.setApps(amApps)
+		if (BuildConfig.SAS_WIRE_DEBUG) {
+			val spotifyExcluded = playbackId5View != null &&
+				musicAppDiscovery.validApps.any { it.packageName == "com.spotify.music" }
+			LabMusicDiagnostics.logAmSync(
+				musicAppDiscovery.validApps,
+				amApps,
+				id5Playback = playbackId5View != null,
+				spotifyExcludedFromAm = spotifyExcluded,
+			)
+		}
 	}
 
 	inner class CarAppListener(val cdsEventHandler: CDSEventHandler): BaseBMWRemotingClient() {
@@ -244,16 +258,19 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 				app?.actions?.get(actionId)?.asRAAction()?.rhmiActionCallback?.onActionEvent(args)
 				synchronized(server!!) {
 					server?.rhmi_ackActionEvent(handle, actionId, 1, true)
+					LabRemotingLog.logRhmiAck("music", handle, actionId, true)
 				}
 			} catch (e: RHMIActionAbort) {
 				// Action handler requested that we don't claim success
 				synchronized(server!!) {
 					server?.rhmi_ackActionEvent(handle, actionId, 1, false)
+					LabRemotingLog.logRhmiAck("music", handle, actionId, false)
 				}
 			} catch (e: Exception) {
 				Log.e(TAG, "Exception while calling onActionEvent handler!", e)
 				synchronized(server!!) {
 					server?.rhmi_ackActionEvent(handle, actionId, 1, true)
+					LabRemotingLog.logRhmiAck("music", handle, actionId, true)
 				}
 			}
 		}

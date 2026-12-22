@@ -34,6 +34,7 @@ object LabFeaturesBootstrap {
         val diagnostics = diagnosticsCapture(app)
         LabRemotingLog.journal = diagnostics
         LabConnectionHooks.wrapClient = LabRemotingProxy::wrapClient
+        LabConnectionHooks.wrapServer = LabRemotingServerProxy::wrapServer
         sasCapture(app)
         LabFeatures.registerSupportLabButton { parent ->
             val button = Button(parent.context).apply {

@@ -17,6 +17,7 @@ import com.spotify.protocol.client.Subscription
 import com.spotify.protocol.types.*
 import kotlinx.coroutines.*
 import me.hufman.androidautoidrive.*
+import me.hufman.androidautoidrive.lab.LabMusicDiagnostics
 import me.hufman.androidautoidrive.Observable
 import me.hufman.androidautoidrive.carapp.L
 import me.hufman.androidautoidrive.music.*
@@ -104,6 +105,12 @@ class SpotifyAppController(context: Context, val remote: SpotifyAppRemote, val w
 			val remoteListener = object: com.spotify.android.appremote.api.Connector.ConnectionListener {
 				override fun onFailure(e: Throwable?) {
 					Log.e(TAG, "Failed to connect to Spotify Remote: $e")
+					if (BuildConfig.SAS_WIRE_DEBUG) {
+						LabMusicDiagnostics.logSpotifyConnectFailure(
+							e?.javaClass?.simpleName,
+							e?.message,
+						)
+					}
 					val appSettings = MutableAppSettingsReceiver(context)
 					val expected = previousControlSuccess()
 					if (hasSupport(context) && (expected || prompt)) {

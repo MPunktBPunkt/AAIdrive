@@ -10,8 +10,12 @@ import me.hufman.androidautoidrive.carapp.CarAppService
 import me.hufman.androidautoidrive.carapp.navigation.NavigationTriggerApp
 import me.hufman.androidautoidrive.carapp.navigation.NavigationTriggerReceiver
 import me.hufman.androidautoidrive.connections.BtStatus
+import me.hufman.androidautoidrive.BuildConfig
+import me.hufman.androidautoidrive.lab.LabMusicDiagnostics
 import me.hufman.androidautoidrive.music.MusicAppDiscovery
 import me.hufman.androidautoidrive.music.MusicController
+import me.hufman.androidautoidrive.music.MusicSessions
+import me.hufman.androidautoidrive.music.controllers.SpotifyAppController
 import me.hufman.androidautoidrive.utils.GraphicsHelpersAndroid
 import java.io.IOException
 
@@ -76,8 +80,16 @@ class MusicAppService: CarAppService() {
 		}
 		this.carappMusic = carappMusic
 
-		// use this app's layout for navigation
-		musicAppDiscovery.discoverApps()
+		if (BuildConfig.SAS_WIRE_DEBUG) {
+			LabMusicDiagnostics.logEnvironment(
+				spotifyApiKeyConfigured = SpotifyAppController.hasSupport(applicationContext),
+				spotifyInstalled = SpotifyAppController.isSpotifyInstalled(applicationContext),
+				notificationListenerGranted = MusicSessions.hasPermission,
+				id5Playback = musicAppMode.supportsId5Playback(),
+			)
+		}
+
+		// MusicApp.init already runs discoverApps + probeApps on the car handler.
 		val navigationTrigger = NavigationTriggerApp(carappMusic.carApp)
 		navigationTriggerReceiver = NavigationTriggerReceiver(navigationTrigger)
 		navigationTriggerReceiver?.register(applicationContext, handler)

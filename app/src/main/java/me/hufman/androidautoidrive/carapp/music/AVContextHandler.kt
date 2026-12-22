@@ -4,9 +4,11 @@ import android.util.Log
 import de.bmw.idrive.BMWRemoting
 import de.bmw.idrive.BMWRemotingServer
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
+import me.hufman.androidautoidrive.lab.LabRemotingLog
 import me.hufman.androidautoidrive.music.MusicAppInfo
 import me.hufman.androidautoidrive.music.MusicController
 import me.hufman.androidautoidrive.utils.GraphicsHelpers
+import org.json.JSONObject
 
 class AVContextHandler(val iDriveConnectionStatus: IDriveConnectionStatus, val carConnection: BMWRemotingServer, val controller: MusicController, val graphicsHelpers: GraphicsHelpers, val musicAppMode: MusicAppMode) {
 	val MY_IDENT = "me.hufman.androidautoidrive.music"  // AM and AV ident string
@@ -30,6 +32,10 @@ class AVContextHandler(val iDriveConnectionStatus: IDriveConnectionStatus, val c
 			Log.d(TAG, "instanceId == ${iDriveConnectionStatus.instanceId}")
 			synchronized(carConnection) {
 				avHandle = carConnection.av_create(instanceId, MY_IDENT)
+				LabRemotingLog.logAvOutbound(
+					"av_create",
+					JSONObject().put("instanceId", instanceId).put("ident", MY_IDENT).put("handle", avHandle ?: -1),
+				)
 			}
 			Log.d(TAG, "AV handle: $avHandle")
 		}
@@ -43,6 +49,14 @@ class AVContextHandler(val iDriveConnectionStatus: IDriveConnectionStatus, val c
 				val avHandle = avHandle
 				if (!currentContext && avHandle != null) {
 					Log.i(TAG, "Sending requestContext to car for ${app.name}")
+					LabRemotingLog.logAvOutbound(
+						"av_requestConnection",
+						JSONObject()
+							.put("handle", avHandle)
+							.put("appPackage", app.packageName)
+							.put("appName", app.name)
+							.put("type", "ENTERTAINMENT"),
+					)
 					carConnection.av_requestConnection(avHandle, BMWRemoting.AVConnectionType.AV_CONNECTION_TYPE_ENTERTAINMENT)
 				} else if (!currentContext && avHandle == null) {
 					Log.i(TAG, "avHandle is not set up yet, not requesting context")
@@ -86,6 +100,10 @@ class AVContextHandler(val iDriveConnectionStatus: IDriveConnectionStatus, val c
 		// helper function to help synchronize car accesses
 		synchronized(carConnection) {
 			if (handle != null) {
+				LabRemotingLog.logAvOutbound(
+					"av_playerStateChanged",
+					JSONObject().put("handle", handle).put("playerState", playerState?.toString() ?: ""),
+				)
 				carConnection.av_playerStateChanged(handle, connectionType, playerState)
 			}
 		}

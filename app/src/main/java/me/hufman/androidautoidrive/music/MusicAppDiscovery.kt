@@ -8,6 +8,8 @@ import androidx.media.MediaBrowserServiceCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import me.hufman.androidautoidrive.Analytics
+import me.hufman.androidautoidrive.BuildConfig
+import me.hufman.androidautoidrive.lab.LabMusicDiagnostics
 import me.hufman.androidautoidrive.AppSettings
 import me.hufman.androidautoidrive.MutableAppSettingsReceiver
 import me.hufman.androidautoidrive.StoredSet
@@ -216,6 +218,14 @@ class MusicAppDiscovery(val context: Context, val handler: Handler): CoroutineSc
 			this.combinedApps.addAll(apps)
 		}
 
+		if (BuildConfig.SAS_WIRE_DEBUG) {
+			LabMusicDiagnostics.logMediaSessions(
+				mediaSessionApps.size,
+				MusicSessions.hasPermission,
+				mediaSessionApps.map { it.packageName },
+			)
+		}
+
 		handler.post {
 			listener?.run()
 		}
@@ -229,15 +239,21 @@ class MusicAppDiscovery(val context: Context, val handler: Handler): CoroutineSc
 		// probe all apps
 		discoveryJob?.cancel()
 		discoveryJob = launch {
-			for (app in this@MusicAppDiscovery.browseApps) {
-				if (force || !app.probed) {
-					probeApp(app)
-					withTimeoutOrNull(2000) {
-						// wait for the probe process to complete for this app
-						while (activeConnections.containsKey(app)) {
-							delay(100)
-						}
+			val candidates = browseApps.filter { force || !it.probed }
+			if (BuildConfig.SAS_WIRE_DEBUG) {
+				LabMusicDiagnostics.logProbeBatchStart(force, browseApps.size, candidates.size)
+			}
+			for (app in candidates) {
+				probeApp(app)
+				val finished = withTimeoutOrNull(2000) {
+					// wait for the probe process to complete for this app
+					while (activeConnections.containsKey(app)) {
+						delay(100)
 					}
+					true
+				}
+				if (finished != true && BuildConfig.SAS_WIRE_DEBUG) {
+					LabMusicDiagnostics.logProbeTimeout(app)
 				}
 			}
 		}
@@ -267,6 +283,9 @@ class MusicAppDiscovery(val context: Context, val handler: Handler): CoroutineSc
 		val controller = CombinedMusicAppController.Connector(connectors).connect(appInfo).value
 		if (controller == null) {
 			Log.w(TAG, "Did not successfully create CombinedMusicAppController!")
+			if (BuildConfig.SAS_WIRE_DEBUG) {
+				LabMusicDiagnostics.logProbeNoController(appInfo)
+			}
 			return
 		}
 
@@ -298,6 +317,9 @@ class MusicAppDiscovery(val context: Context, val handler: Handler): CoroutineSc
 					scheduleSave()
 					Analytics.reportMusicAppProbe(appInfo)
 					Log.i(TAG, "Finished probing: $appInfo")
+					if (BuildConfig.SAS_WIRE_DEBUG) {
+						LabMusicDiagnostics.logProbeResult(appInfo)
+					}
 					listener?.run()
 				}
 			}

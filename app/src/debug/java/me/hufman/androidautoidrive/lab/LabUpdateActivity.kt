@@ -83,9 +83,9 @@ class LabUpdateActivity : AppCompatActivity() {
                 }
                 channel.putText(
                     "$remoteDir/README.txt",
-                    "AAIdrive labdbg export. remoting-journal.jsonl (RHMI/AM/AV RPC), " +
+                    "AAIdrive labdbg export. remoting-journal.jsonl (RHMI/AM/AV RPC, music_discovery), " +
                         "screen-mirror-journal.jsonl (Karten-Frames), rhmi/ (Capabilities + Resources), " +
-                        "sas-wire/ (PKCS#7 SAS).\n",
+                        "sas-wire/ (PKCS#7 SAS). Host: scripts/analyze-lab-music-journal.py\n",
                 )
                 lab.refreshManifestNote("uploaded to $remoteDir")
                 lab.rotateJournalsAfterUpload()

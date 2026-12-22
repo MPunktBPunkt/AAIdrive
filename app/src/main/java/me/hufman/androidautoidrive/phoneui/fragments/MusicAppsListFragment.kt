@@ -13,6 +13,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import me.hufman.androidautoidrive.AppSettings
+import me.hufman.androidautoidrive.BuildConfig
+import me.hufman.androidautoidrive.lab.LabMusicDiagnostics
+import me.hufman.androidautoidrive.phoneui.viewmodels.PermissionsState
 import me.hufman.androidautoidrive.MutableAppSettingsReceiver
 import me.hufman.androidautoidrive.R
 import me.hufman.androidautoidrive.StoredSet
@@ -101,6 +104,16 @@ class MusicAppsListFragment: Fragment() {
 
 	override fun onResume() {
 		super.onResume()
+
+		if (BuildConfig.SAS_WIRE_DEBUG) {
+			val ctx = requireContext().applicationContext
+			LabMusicDiagnostics.logEnvironment(
+				spotifyApiKeyConfigured = me.hufman.androidautoidrive.music.controllers.SpotifyAppController.hasSupport(ctx),
+				spotifyInstalled = me.hufman.androidautoidrive.music.controllers.SpotifyAppController.isSpotifyInstalled(ctx),
+				notificationListenerGranted = PermissionsState(ctx).hasNotificationPermission,
+				id5Playback = false,
+			)
+		}
 
 		// build list of discovered music apps
 		appsViewModel.musicAppDiscoveryThread.discovery()

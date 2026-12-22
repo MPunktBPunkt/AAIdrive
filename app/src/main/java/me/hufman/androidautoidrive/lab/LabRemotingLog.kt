@@ -117,6 +117,38 @@ object LabRemotingLog {
         journal?.appendScreenMirror(event)
     }
 
+    fun logMusicDiscovery(event: String, detail: JSONObject = JSONObject()) {
+        if (!enabled()) {
+            return
+        }
+        val payload = baseEvent("music_discovery", "music")
+            .put("event", event)
+            .put("detail", detail)
+        Log.i(TAG, "music_discovery $event $detail")
+        emitRemoting(payload)
+    }
+
+    fun logRhmiAck(app: String, handle: Int?, actionId: Int?, success: Boolean) {
+        if (!enabled()) {
+            return
+        }
+        logOutbound(
+            app,
+            "rhmi_ackActionEvent",
+            JSONObject()
+                .put("handle", handle ?: -1)
+                .put("actionId", actionId ?: -1)
+                .put("success", success),
+        )
+    }
+
+    fun logAvOutbound(method: String, detail: JSONObject = JSONObject()) {
+        if (!enabled()) {
+            return
+        }
+        logOutbound("av", method, detail)
+    }
+
     fun detailFromArgs(method: String, args: Array<out Any?>?): JSONObject {
         val detail = JSONObject().put("method", method)
         if (args == null) {
