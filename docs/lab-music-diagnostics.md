@@ -60,7 +60,7 @@ Alles landet in `files/lab/remoting-journal.jsonl` (SFTP-Upload mit **Lab-Diagno
 
 | Richtung | Abdeckung |
 |----------|-----------|
-| **rpc_out** | Manuelle Logs (Musik-RHMI, AM, AV) + **Server-Proxy** für Library-Calls (`rhmi_checkResource`, `rhmi_setResource`, `sas_*` pro Session, …). `rhmi_setData` ausgelassen (zu häufig; Hintergrund-RHMI loggt Samples). |
+| **rpc_out** | Manuelle Logs (Musik-RHMI, AM, AV) + **Server-Proxy** für Library-Calls. `rhmi_setData`: zusätzlich **`rpc_proxy`**-Zeilen für **sync** Etch (Cover-JPEG als `bytes:N`); asynchrone Pfade weiter über `rhmi_bg`. |
 | **rpc_in** | HU-Callbacks: `rhmi_onActionEvent`, `am_onAppEvent`, `av_connectionGranted` / `Denied`, `av_requestPlayerState`, … |
 
 ### Auswertung auf dem Host
