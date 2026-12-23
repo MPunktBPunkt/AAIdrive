@@ -27,4 +27,4 @@ case "$FLAVOR" in
 esac
 
 ./gradlew "$TASK"
-"$ROOT/scripts/publish-lab-apk.sh"
+FLAVOR="$FLAVOR" "$ROOT/scripts/publish-lab-apk.sh"
