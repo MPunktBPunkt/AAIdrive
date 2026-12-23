@@ -47,6 +47,9 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 				val setDataResponse = message?.get(ValueFactoryBMWRemoting._mt_de_bmw_idrive_BMWRemoting__result_rhmi_setData.responseField)
 				if (setDataResponse is Exception) {
 					println("Exception setting data $p1: $setDataResponse")
+					if (p1 is Int) {
+						LabRemotingLog.logRhmiSetData("rhmi_bg", rhmiHandle, p1, null, outcome = "exception")
+					}
 				}
 				val setPropertyResponse = message?.get(ValueFactoryBMWRemoting._mt_de_bmw_idrive_BMWRemoting__result_rhmi_setProperty.responseField)
 				if (setPropertyResponse is Exception) {
@@ -67,7 +70,7 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 			modelData.remove(modelId)
 		}
 		if (ignoreUpdates) return
-		LabRemotingLog.logRhmiSetData("rhmi_bg", modelId, summarizeRhmiValue(value))
+		LabRemotingLog.logRhmiSetData("rhmi_bg", rhmiHandle, modelId, value)
 		// wait for previous sets of this model to finish
 		fence(synchronized(this) { pendingModels[modelId] })
 
@@ -98,16 +101,6 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 		mailbox.registerNotify(MailboxCloser, componentId, 5000)
 	}
 	override fun getProperty(componentId: Int, propertyId: Int): Any? = propertyData[componentId]?.get(propertyId)
-
-	private fun summarizeRhmiValue(value: Any?): String {
-		return when (value) {
-			null -> "null"
-			is Int -> "int:$value"
-			is ByteArray -> "bytes:${value.size}"
-			is BMWRemoting.RHMIResourceIdentifier -> "resourceId:${value.id}"
-			else -> value.javaClass.simpleName + ":" + value.toString().take(80)
-		}
-	}
 
 	override fun triggerHMIEvent(eventId: Int, args: Map<Any, Any?>) {
 		LabRemotingLog.logOutbound(

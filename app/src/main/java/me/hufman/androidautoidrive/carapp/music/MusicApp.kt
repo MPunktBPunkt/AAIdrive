@@ -8,6 +8,7 @@ import de.bmw.idrive.RemoteBMWRemotingServer
 import io.bimmergestalt.idriveconnectkit.CDS
 import me.hufman.androidautoidrive.lab.LabEtch
 import me.hufman.androidautoidrive.lab.LabRemotingLog
+import me.hufman.androidautoidrive.lab.LabRhmiActionRegistry
 import io.bimmergestalt.idriveconnectkit.RHMIUtils.rhmi_setResourceCached
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
@@ -84,6 +85,7 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 			}
 			carappListener.app = carApp
 			carApp.loadFromXML(carAppAssets.getUiDescription()?.readBytes() as ByteArray)
+			LabRhmiActionRegistry.replaceFromApp("me.hufman.androidautoidrive.music", carApp)
 
 			avContext = AVContextHandler(iDriveConnectionStatus, carConnection, musicController, graphicsHelpers, musicAppMode)
 

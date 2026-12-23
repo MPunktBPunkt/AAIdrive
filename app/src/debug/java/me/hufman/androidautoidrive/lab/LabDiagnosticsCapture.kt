@@ -27,7 +27,7 @@ class LabDiagnosticsCapture(context: Context) : LabRemotingLog.Journal {
         get() = root.resolve("rhmi")
 
     init {
-        writeManifestIfMissing()
+        // Manifest is rewritten on each Lab-Diagnose upload (see [writeManifestForUpload]).
     }
 
     override fun appendRemoting(event: JSONObject) {
@@ -99,11 +99,12 @@ class LabDiagnosticsCapture(context: Context) : LabRemotingLog.Journal {
      * After a successful SFTP upload, truncate rolling journals so the next car session
      * does not append to the same inbox-sized files (F20 lab: missing screen-mirror rotation).
      */
-    fun rotateJournalsAfterUpload() {
+    fun rotateJournalsAfterUpload(): Boolean {
         root.mkdirs()
         val stamp = uploadStamp()
         val archive = root.resolve("upload-archive").resolve(stamp)
         archive.mkdirs()
+        var rotated = false
         for (relative in listOf(
             "remoting-journal.jsonl",
             "screen-mirror-journal.jsonl",
@@ -113,50 +114,47 @@ class LabDiagnosticsCapture(context: Context) : LabRemotingLog.Journal {
             if (!file.isFile || file.length() == 0L) {
                 continue
             }
+            rotated = true
             file.parentFile?.mkdirs()
             val archived = archive.resolve(relative)
             archived.parentFile?.mkdirs()
             file.copyTo(archived, overwrite = true)
             file.writeText("")
         }
-        refreshManifestNote("rotated journals after upload → upload-archive/$stamp")
+        return rotated
     }
 
-    fun refreshManifestNote(note: String) {
+    fun writeManifestForUpload(
+        journalRotated: Boolean,
+        uploadRemoteDir: String,
+        artifacts: List<String> = relativeFiles(),
+    ) {
+        root.mkdirs()
+        val now = isoNow()
+        val previousCapturedAt = readPreviousCapturedAt()
+        val json = JSONObject()
+            .put("applicationId", BuildConfig.APPLICATION_ID)
+            .put("versionName", BuildConfig.VERSION_NAME)
+            .put("versionCode", BuildConfig.VERSION_CODE)
+            .put("capturedAt", now)
+            .put("flavor", BuildConfig.FLAVOR ?: "")
+            .put("journalRotated", journalRotated)
+            .put("uploadNote", "uploaded to $uploadRemoteDir")
+            .put("artifacts", JSONArray(artifacts))
+        if (previousCapturedAt != null && previousCapturedAt != now) {
+            json.put("previousUploadAt", previousCapturedAt)
+        }
+        root.resolve("manifest.json").writeText(json.toString(2))
+    }
+
+    private fun readPreviousCapturedAt(): String? {
         val file = root.resolve("manifest.json")
         if (!file.isFile) {
-            return
+            return null
         }
-        val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return
-        json.put("uploadNote", note)
-        json.put("updatedAt", isoNow())
-        file.writeText(json.toString(2))
-    }
-
-    private fun writeManifestIfMissing() {
-        val file = root.resolve("manifest.json")
-        if (file.isFile) {
-            return
-        }
-        root.mkdirs()
-        file.writeText(
-            JSONObject()
-                .put("applicationId", BuildConfig.APPLICATION_ID)
-                .put("versionName", BuildConfig.VERSION_NAME)
-                .put("capturedAt", isoNow())
-                .put(
-                    "artifacts",
-                    JSONArray(
-                        listOf(
-                            "remoting-journal.jsonl",
-                            "screen-mirror-journal.jsonl",
-                            "rhmi/",
-                            "sas-wire/",
-                        ),
-                    ),
-                )
-                .toString(2),
-        )
+        return runCatching {
+            JSONObject(file.readText()).optString("capturedAt").takeIf { it.isNotBlank() }
+        }.getOrNull()
     }
 
     private fun isoNow(): String {

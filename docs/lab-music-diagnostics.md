@@ -39,9 +39,18 @@ Optional `FLAVOR=gmapNonalyticsFull` + Maps-Key für `screen-mirror-journal.json
 2. **Musik → Berechtigungen** (sichtbar nur mit gültigem Spotify-Key).  
 3. Fahrzeug verbinden → **Lab-Diagnose senden** → Journal prüfen auf `music_discovery` / `am_registerApp` / `av_requestConnection`.
 
+## Feldablauf (F20, datensparsam)
+
+1. **labdbg-APK** bauen/installieren (`./scripts/build-lab-apk.sh`).
+2. **Eine Fahrt** — myBMW verbinden, Musik/Cover nutzen.
+3. **Genau eine** **Lab-Diagnose senden** **nach Fahrtende** (Journals rotieren danach).
+4. Mehrfach-Senden während der Fahrt nur für Rotations-Tests; sonst gehen `rhmi_setData`-Zeilen in `upload-archive/` und Tagesfilter werden unübersichtlich.
+
 ## Log-Tiefe (labdbg)
 
 Alles landet in `files/lab/remoting-journal.jsonl` (SFTP-Upload mit **Lab-Diagnose senden**), plus RHMI-Blobs unter `rhmi/`, SAS unter `sas-wire/`.
+
+**Datenschutz (Journal):** Keine Cover-/JPEG-Bytes, kein Base64, keine Titel/Suchstrings, keine SAS-PKCS#7-Rohbytes, keine CDS-Werte. Erlaubt: Längen, SHA-/MD5-Präfixe, Modell-IDs, Aktions-IDs, `actionKey` aus DESCRIPTION (ohne UI-Text).
 
 ### `type=music_discovery` (`event`)
 
@@ -60,16 +69,63 @@ Alles landet in `files/lab/remoting-journal.jsonl` (SFTP-Upload mit **Lab-Diagno
 
 | Richtung | Abdeckung |
 |----------|-----------|
-| **rpc_out** | Manuelle Logs (Musik-RHMI, AM, AV) + **Server-Proxy** für Library-Calls. `rhmi_setData`: zusätzlich **`rpc_proxy`**-Zeilen für **sync** Etch (Cover-JPEG als `bytes:N`); asynchrone Pfade weiter über `rhmi_bg`. |
-| **rpc_in** | HU-Callbacks: `rhmi_onActionEvent`, `am_onAppEvent`, `av_connectionGranted` / `Denied`, `av_requestPlayerState`, … |
+| **rpc_out** | Manuelle Logs (Musik-RHMI, AM, AV) + **Server-Proxy** für Library-Calls. |
+| **rpc_in** | HU-Callbacks: `rhmi_onActionEvent` (strukturiert), `rhmi_checkResource` (Ergebnis), `rhmi_setResource` (Outcome), `am_onAppEvent`, `av_*`, … |
+
+### `rhmi_setData` (`type=rpc_out`, `method=rhmi_setData`)
+
+| Feld | Bedeutung |
+|------|-----------|
+| `source` | `rhmi_bg` (async `_begin_rhmi_setData`), `rhmi_sync` (synchroner Server-Proxy), ggf. `music`/`carprober` |
+| `detail.handle` | RHMI-Handle |
+| `detail.modelId` | Modell-ID |
+| `detail.valueKind` | `int` \| `bool` \| `string` \| `bytes` \| `resourceId` \| `other` |
+| `detail.byteLength` | nur bei `bytes` (Cover-JPEG → Länge, **kein Inhalt**) |
+| `detail.stringLength` | nur bei `string` (**kein Klartext**) |
+| `detail.resourceId` / `detail.intValue` / `detail.boolValue` | skalare Werte |
+| `detail.outcome` | optional bei Fehler: `exception` |
+| `detail.value` | Legacy-Kurzform (`bytes:4096`, …) für alte Auswerter |
+
+### `rhmi_checkResource` / `rhmi_setResource`
+
+| Schritt | Felder |
+|---------|--------|
+| Anfrage (`rpc_out`) | `handle`, `resourceType`, `byteLength`, `md5Prefix` (8 Hex), `name` |
+| Antwort check (`rpc_in`) | `result` `true`/`false`/`missing`, `elapsedMs`, optional `exceptionText` (≤160 Zeichen) |
+| `rhmi_setResource` (`rpc_out`) | wie Anfrage + `afterCheck` / `priorCheckResult` wenn auf false ein Set folgte |
+| Outcome set (`rpc_in`) | `outcome` `ok`/`HU_EXCEPTION`, `elapsedMs` |
+
+### `rhmi_onActionEvent` / `rhmi_ackActionEvent`
+
+| Feld | Bedeutung |
+|------|-----------|
+| `actionId` | HU-Aktionsnummer (z. B. 336) |
+| `actionKey` | technische Zuordnung aus geladener DESCRIPTION (`targetState=…`, `targetModel=…`) oder `UNKNOWN` |
+| `ident` | RHMI-App-Ident (z. B. `me.hufman.androidautoidrive.music`) |
+| `ack.success` | `true`/`false` |
+| `ack.elapsedMs` | Zeit seit `onActionEvent`, wenn zuordenbar |
+
+### `manifest.json` (pro Upload neu)
+
+| Feld | Bedeutung |
+|------|-----------|
+| `versionName` / `versionCode` | **Installierte** labdbg-APK (nicht 14.12.-Installationszeit) |
+| `capturedAt` | UTC-Zeitpunkt **dieses** Uploads |
+| `artifacts` | tatsächlich hochgeladene Dateien |
+| `journalRotated` | ob Journals nach Upload geleert/archiviert wurden |
+| `previousUploadAt` | vorheriges `capturedAt`, falls vorhanden |
+| `flavor` | z. B. `nomapNonalyticsFull` |
 
 ### Auswertung auf dem Host
 
 ```bash
 python3 scripts/analyze-lab-music-journal.py \
   ~/idrive-lab/inbox/aaidrive-lab-*/remoting-journal.jsonl \
-  --since 2026-12-22
+  --since 2026-12-22 \
+  --manifest ~/idrive-lab/inbox/aaidrive-lab-*/manifest.json
 ```
+
+Ausgabe enthält u. a. `rhmi_setData` nach `source`/`valueKind`, eine `rhmi_checkResource`-Tabelle und `actionId`→`actionKey`/`ack`-Zeiten. Warnung, wenn `manifest.capturedAt` älter als das erste Journal-Event ist.
 
 **Interpretation:** `environment.notificationListenerGranted=false` → Block-Icon in der Musikkliste. `am_sync.amRegisterCount=0` bei `validCount>0` → ID5-Filter oder AM-Fehler. `am_registerApp` in `rpc_out` bestätigt HU-Registrierung. `av_requestConnection` ohne `av_connectionGranted` → AV-Context blockiert.
 

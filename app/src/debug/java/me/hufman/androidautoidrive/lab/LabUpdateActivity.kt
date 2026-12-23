@@ -78,18 +78,19 @@ class LabUpdateActivity : AppCompatActivity() {
                 val stamp = LabDiagnosticsCapture.uploadStamp()
                 val remoteDir = LabDiagnosticsCapture.inboxRemoteDir(stamp)
                 val names = lab.relativeFiles()
-                for (rel in names) {
+                for (rel in names.filter { it != "manifest.json" }) {
                     channel.putFile("$remoteDir/$rel", File(lab.root, rel))
                 }
+                val rotated = lab.rotateJournalsAfterUpload()
+                lab.writeManifestForUpload(rotated, remoteDir, names)
+                channel.putFile("$remoteDir/manifest.json", File(lab.root, "manifest.json"))
                 channel.putText(
                     "$remoteDir/README.txt",
                     "AAIdrive labdbg export. remoting-journal.jsonl (RHMI/AM/AV RPC, music_discovery), " +
                         "screen-mirror-journal.jsonl (Karten-Frames), rhmi/ (Capabilities + Resources), " +
                         "sas-wire/ (PKCS#7 SAS). Host: scripts/analyze-lab-music-journal.py\n",
                 )
-                lab.refreshManifestNote("uploaded to $remoteDir")
-                lab.rotateJournalsAfterUpload()
-                "Lab-Diagnose gesendet → $remoteDir (${names.size} Dateien). Journals rotiert."
+                "Lab-Diagnose gesendet → $remoteDir (${names.size} Dateien, journalRotated=$rotated)."
             }
         }
 

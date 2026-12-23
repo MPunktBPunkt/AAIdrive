@@ -34,7 +34,9 @@ object LabRemotingProxy {
     ) : InvocationHandler {
         override fun invoke(proxy: Any?, method: Method, args: Array<out Any?>?): Any? {
             val name = method.name
-            if (name in loggedCallbacks) {
+            if (name == "rhmi_onActionEvent") {
+                logActionEvent(args)
+            } else if (name in loggedCallbacks) {
                 LabRemotingLog.logInbound(
                     "hu_callback",
                     name,
@@ -42,6 +44,23 @@ object LabRemotingProxy {
                 )
             }
             return method.invoke(delegate, *(args ?: emptyArray()))
+        }
+
+        private fun logActionEvent(args: Array<out Any?>?) {
+            val handle = args?.getOrNull(0) as? Int
+            val ident = args?.getOrNull(1) as? String
+            val actionId = args?.getOrNull(2) as? Int
+            @Suppress("UNCHECKED_CAST")
+            val mapArgs = args?.getOrNull(3) as? MutableMap<*, *>
+            var componentId: Int? = null
+            var eventId: Int? = null
+            mapArgs?.forEach { (key, value) ->
+                when (key) {
+                    "componentId", "component" -> if (value is Number) componentId = value.toInt()
+                    "eventId", "event" -> if (value is Number) eventId = value.toInt()
+                }
+            }
+            LabRemotingLog.logRhmiOnActionEvent(handle, ident, actionId, componentId, eventId, mapArgs)
         }
     }
 }

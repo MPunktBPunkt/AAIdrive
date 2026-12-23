@@ -1,6 +1,7 @@
 package me.hufman.androidautoidrive.lab
 
 import android.util.Log
+import de.bmw.idrive.BMWRemoting
 import me.hufman.androidautoidrive.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,7 +14,7 @@ import java.security.MessageDigest
 object LabRemotingLog {
     const val TAG = "AaidriveLabRemoting"
 
-  @Volatile
+    @Volatile
     var journal: Journal? = null
 
     interface Journal {
@@ -97,15 +98,124 @@ object LabRemotingLog {
         logRhmiResource(app, resourceType, bytes)
     }
 
-    fun logRhmiSetData(app: String, modelId: Int, valueSummary: String) {
+    fun logRhmiSetData(source: String, handle: Int?, modelId: Int, value: Any?, outcome: String? = null) {
+        if (!enabled()) {
+            return
+        }
+        val detail = LabRemotingJournalFormat.buildRhmiSetDataDetail(handle, modelId, value, outcome)
+        logOutbound(source, "rhmi_setData", detail)
+    }
+
+    fun logRhmiCheckResourceRequest(
+        source: String,
+        handle: Int?,
+        resourceType: String,
+        byteLength: Int,
+        md5Prefix: String,
+        name: String?,
+    ) {
         if (!enabled()) {
             return
         }
         logOutbound(
-            app,
-            "rhmi_setData",
-            JSONObject().put("modelId", modelId).put("value", valueSummary),
+            source,
+            "rhmi_checkResource",
+            JSONObject()
+                .put("handle", handle ?: -1)
+                .put("resourceType", resourceType)
+                .put("byteLength", byteLength)
+                .put("md5Prefix", md5Prefix)
+                .put("name", name ?: ""),
         )
+    }
+
+    fun logRhmiCheckResourceResult(
+        source: String,
+        handle: Int?,
+        resourceType: String,
+        result: String,
+        elapsedMs: Long,
+        exceptionText: String? = null,
+    ) {
+        if (!enabled()) {
+            return
+        }
+        val detail = JSONObject()
+            .put("handle", handle ?: -1)
+            .put("resourceType", resourceType)
+            .put("result", result)
+            .put("elapsedMs", elapsedMs)
+        if (!exceptionText.isNullOrBlank()) {
+            detail.put("exceptionText", LabRemotingJournalFormat.truncateExceptionText(exceptionText))
+        }
+        logInbound(source, "rhmi_checkResource", detail)
+    }
+
+    fun logRhmiSetResource(
+        source: String,
+        handle: Int?,
+        resourceType: String,
+        byteLength: Int,
+        md5Prefix: String,
+        extra: JSONObject = JSONObject(),
+    ) {
+        if (!enabled()) {
+            return
+        }
+        val detail = JSONObject()
+            .put("handle", handle ?: -1)
+            .put("resourceType", resourceType)
+            .put("byteLength", byteLength)
+            .put("md5Prefix", md5Prefix)
+        extra.keys().forEach { key -> detail.put(key, extra.get(key)) }
+        logOutbound(source, "rhmi_setResource", detail)
+    }
+
+    fun logRhmiSetResourceOutcome(
+        source: String,
+        handle: Int?,
+        resourceType: String,
+        outcome: String,
+        elapsedMs: Long,
+        exceptionText: String? = null,
+    ) {
+        if (!enabled()) {
+            return
+        }
+        val detail = JSONObject()
+            .put("handle", handle ?: -1)
+            .put("resourceType", resourceType)
+            .put("outcome", outcome)
+            .put("elapsedMs", elapsedMs)
+        if (!exceptionText.isNullOrBlank()) {
+            detail.put("exceptionText", LabRemotingJournalFormat.truncateExceptionText(exceptionText))
+        }
+        logInbound(source, "rhmi_setResource", detail)
+    }
+
+    fun logRhmiOnActionEvent(
+        handle: Int?,
+        ident: String?,
+        actionId: Int?,
+        componentId: Int?,
+        eventId: Int?,
+        args: Map<*, *>?,
+    ) {
+        if (!enabled()) {
+            return
+        }
+        LabRhmiActionRegistry.markActionEvent(handle, actionId)
+        val detail = JSONObject()
+            .put("handle", handle ?: -1)
+            .put("ident", ident ?: "")
+            .put("actionId", actionId ?: -1)
+            .put("actionKey", LabRhmiActionRegistry.lookup(actionId))
+        componentId?.let { detail.put("componentId", it) }
+        eventId?.let { detail.put("eventId", it) }
+        if (args != null) {
+            detail.put("argKeys", args.keys.take(24).joinToString(","))
+        }
+        logInbound("hu_callback", "rhmi_onActionEvent", detail)
     }
 
     fun logScreenMirror(phase: String, detail: JSONObject = JSONObject()) {
@@ -132,14 +242,13 @@ object LabRemotingLog {
         if (!enabled()) {
             return
         }
-        logOutbound(
-            app,
-            "rhmi_ackActionEvent",
-            JSONObject()
-                .put("handle", handle ?: -1)
-                .put("actionId", actionId ?: -1)
-                .put("success", success),
-        )
+        val detail = JSONObject()
+            .put("handle", handle ?: -1)
+            .put("actionId", actionId ?: -1)
+            .put("actionKey", LabRhmiActionRegistry.lookup(actionId))
+            .put("success", success)
+        LabRhmiActionRegistry.elapsedAckMs(handle, actionId)?.let { detail.put("elapsedMs", it) }
+        logOutbound(app, "rhmi_ackActionEvent", detail)
     }
 
     fun logAvOutbound(method: String, detail: JSONObject = JSONObject()) {
@@ -187,6 +296,7 @@ object LabRemotingLog {
                 .put("kind", "map")
                 .put("keys", arg.keys.take(24).joinToString(","))
             is Array<*> -> JSONObject().put("kind", "array").put("len", arg.size)
+            is String -> JSONObject().put("kind", "string").put("len", arg.length)
             else -> arg.toString().take(320)
         }
     }
