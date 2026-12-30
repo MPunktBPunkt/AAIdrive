@@ -33,6 +33,22 @@ class LabRemotingJournalFormatTest {
     }
 
     @Test
+    fun dataTableSummaryHasDimensionsNotCells() {
+        val table = BMWRemoting.RHMIDataTable()
+        table.fromRow = 4
+        table.numRows = 8
+        table.totalRows = 120
+        table.numColumns = 3
+        table.totalColumns = 3
+        table.virtualTableEnable = true
+        val summary = LabRemotingJournalFormat.classifyRhmiValue(table)
+        assertEquals("dataTable", summary.valueKind)
+        assertEquals(8, summary.tableNumRows)
+        assertEquals(120, summary.tableTotalRows)
+        assertEquals(true, summary.tableVirtual)
+    }
+
+    @Test
     fun resourceIdKind() {
         val id = BMWRemoting.RHMIResourceIdentifier()
         id.id = 159

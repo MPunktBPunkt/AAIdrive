@@ -4,11 +4,11 @@ import android.util.Log
 import de.bmw.idrive.BMWRemoting
 import de.bmw.idrive.BMWRemotingServer
 import de.bmw.idrive.BaseBMWRemotingClient
-import de.bmw.idrive.RemoteBMWRemotingServer
 import io.bimmergestalt.idriveconnectkit.CDS
 import me.hufman.androidautoidrive.lab.LabEtch
 import me.hufman.androidautoidrive.lab.LabRemotingLog
 import me.hufman.androidautoidrive.lab.LabRhmiActionRegistry
+import me.hufman.androidautoidrive.lab.LabRhmiEtch
 import io.bimmergestalt.idriveconnectkit.RHMIUtils.rhmi_setResourceCached
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
@@ -186,11 +186,7 @@ class MusicApp(val iDriveConnectionStatus: IDriveConnectionStatus, val securityA
 		carConnection.rhmi_addHmiEventHandler(rhmiHandle, "me.hufman.androidautoidrive.music", -1, -1)
 
 		// return a convenient adapter
-		return if (BuildConfig.ASYNC_RHMI_APPLICATION && carConnection is RemoteBMWRemotingServer) {
-			RHMIApplicationIdempotent(RHMIApplicationEtchBackground(carConnection, rhmiHandle))
-		} else {
-			RHMIApplicationIdempotent(RHMIApplicationEtch(carConnection, rhmiHandle))
-		}
+		return LabRhmiEtch.createApplication(carConnection, rhmiHandle)
 	}
 
 	private fun recreateRhmiApp() {

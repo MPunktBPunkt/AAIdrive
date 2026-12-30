@@ -12,6 +12,7 @@ import de.bmw.idrive.BaseBMWRemotingClient
 import de.bmw.idrive.RemoteBMWRemotingServer
 import io.bimmergestalt.idriveconnectkit.CDS
 import me.hufman.androidautoidrive.lab.LabEtch
+import me.hufman.androidautoidrive.lab.LabRhmiEtch
 import io.bimmergestalt.idriveconnectkit.RHMIUtils.rhmi_setResourceCached
 import io.bimmergestalt.idriveconnectkit.android.CarAppResources
 import io.bimmergestalt.idriveconnectkit.android.IDriveConnectionStatus
@@ -208,11 +209,7 @@ class NotificationApp(val iDriveConnectionStatus: IDriveConnectionStatus, val se
 		carConnection.rhmi_addActionEventHandler(rhmiHandle, "me.hufman.androidautoidrive.notifications", -1)
 		carConnection.rhmi_addHmiEventHandler(rhmiHandle, "me.hufman.androidautoidrive.notifications", -1, -1)
 
-		return if (BuildConfig.ASYNC_RHMI_APPLICATION && carConnection is RemoteBMWRemotingServer) {
-			RHMIApplicationIdempotent(RHMIApplicationEtchBackground(carConnection, rhmiHandle))
-		} else {
-			RHMIApplicationIdempotent(RHMIApplicationEtch(carConnection, rhmiHandle))
-		}
+		return LabRhmiEtch.createApplication(carConnection, rhmiHandle)
 	}
 
 	/** Recreates the RHMI app in the car */

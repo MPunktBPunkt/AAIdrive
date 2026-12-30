@@ -14,6 +14,12 @@ object LabRemotingJournalFormat {
         val stringLength: Int? = null,
         val resourceId: Int? = null,
         val valueType: String? = null,
+        val tableFromRow: Int? = null,
+        val tableNumRows: Int? = null,
+        val tableTotalRows: Int? = null,
+        val tableNumColumns: Int? = null,
+        val tableTotalColumns: Int? = null,
+        val tableVirtual: Boolean? = null,
     )
 
     data class SetDataSummary(
@@ -58,6 +64,15 @@ object LabRemotingJournalFormat {
             is BMWRemoting.RHMIResourceIdentifier -> ValueSummary(valueKind = "resourceId", resourceId = value.id)
             is ByteArray -> ValueSummary(valueKind = "bytes", byteLength = value.size)
             is String -> ValueSummary(valueKind = "string", stringLength = value.length)
+            is BMWRemoting.RHMIDataTable -> ValueSummary(
+                valueKind = "dataTable",
+                tableFromRow = value.fromRow,
+                tableNumRows = value.numRows,
+                tableTotalRows = value.totalRows,
+                tableNumColumns = value.numColumns,
+                tableTotalColumns = value.totalColumns,
+                tableVirtual = value.virtualTableEnable,
+            )
             else -> ValueSummary(valueKind = "other", valueType = value.javaClass.simpleName)
         }
     }
@@ -81,6 +96,12 @@ object LabRemotingJournalFormat {
         value.stringLength?.let { target.put("stringLength", it) }
         value.resourceId?.let { target.put("resourceId", it) }
         value.valueType?.let { target.put("valueType", it) }
+        value.tableFromRow?.let { target.put("tableFromRow", it) }
+        value.tableNumRows?.let { target.put("tableNumRows", it) }
+        value.tableTotalRows?.let { target.put("tableTotalRows", it) }
+        value.tableNumColumns?.let { target.put("tableNumColumns", it) }
+        value.tableTotalColumns?.let { target.put("tableTotalColumns", it) }
+        value.tableVirtual?.let { target.put("tableVirtual", it) }
     }
 
     /** Legacy `detail.value` string for backward-compatible analyzers. */
@@ -91,6 +112,9 @@ object LabRemotingJournalFormat {
             "bytes" -> "bytes:${value.byteLength}"
             "resourceId" -> "resourceId:${value.resourceId}"
             "string" -> "string:${value.stringLength}"
+            "dataTable" ->
+                "table:${value.tableFromRow}/${value.tableNumRows}of${value.tableTotalRows}" +
+                    "x${value.tableNumColumns}of${value.tableTotalColumns}"
             else -> value.valueType ?: "other"
         }
     }

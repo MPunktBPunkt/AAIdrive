@@ -93,6 +93,7 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 	override fun setProperty(componentId: Int, propertyId: Int, value: Any?) {
 		propertyData.getOrPut(componentId){HashMap()}[propertyId] = value
 		if (ignoreUpdates) return
+		LabRemotingLog.logRhmiSetProperty("rhmi_bg", componentId, propertyId, value)
 		val propertyValue = HashMap<Int, Any?>()
 		propertyValue[0] = value
 		val mailbox = synchronized(remoteServer) {
@@ -103,11 +104,7 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 	override fun getProperty(componentId: Int, propertyId: Int): Any? = propertyData[componentId]?.get(propertyId)
 
 	override fun triggerHMIEvent(eventId: Int, args: Map<Any, Any?>) {
-		LabRemotingLog.logOutbound(
-			"rhmi_bg",
-			"rhmi_triggerEvent",
-			org.json.JSONObject().put("eventId", eventId).put("argKeys", args.keys.joinToString(",")),
-		)
+		LabRemotingLog.logRhmiTriggerEvent("rhmi_bg", rhmiHandle, eventId, args)
 		fence()
 		val mailbox = synchronized(remoteServer) {
 			this.remoteServer._async._begin_rhmi_triggerEvent(rhmiHandle, eventId, args)

@@ -12,6 +12,12 @@ import java.lang.reflect.Proxy
  * (e.g. library [io.bimmergestalt.idriveconnectkit] helpers).
  */
 object LabRemotingServerProxy {
+    private val proxyDelegates = java.util.WeakHashMap<BMWRemotingServer, BMWRemotingServer>()
+
+    fun unwrap(server: BMWRemotingServer): BMWRemotingServer {
+        return proxyDelegates[server] ?: server
+    }
+
     private val noisyOutbound = setOf(
         "rhmi_setData",
         "rhmi_setProperty",
@@ -30,6 +36,7 @@ object LabRemotingServerProxy {
         "rhmi_setResourceCached",
         "rhmi_checkResource",
         "rhmi_setResource",
+        "rhmi_triggerEvent",
         "av_create",
         "av_requestConnection",
         "av_playerStateChanged",
@@ -37,11 +44,13 @@ object LabRemotingServerProxy {
 
     fun wrapServer(delegate: BMWRemotingServer): BMWRemotingServer {
         val loader = delegate.javaClass.classLoader ?: BMWRemotingServer::class.java.classLoader
-        return Proxy.newProxyInstance(
+        val proxy = Proxy.newProxyInstance(
             loader,
             arrayOf(BMWRemotingServer::class.java),
             ServerHandler(delegate),
         ) as BMWRemotingServer
+        proxyDelegates[proxy] = delegate
+        return proxy
     }
 
     private class ServerHandler(

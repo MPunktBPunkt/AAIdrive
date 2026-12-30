@@ -106,6 +106,50 @@ object LabRemotingLog {
         logOutbound(source, "rhmi_setData", detail)
     }
 
+    fun logRhmiSetProperty(source: String, componentId: Int, propertyId: Int, value: Any?) {
+        if (!enabled()) {
+            return
+        }
+        val valueSummary = LabRemotingJournalFormat.classifyRhmiValue(value)
+        val detail = JSONObject()
+            .put("componentId", componentId)
+            .put("propertyId", propertyId)
+        LabRemotingJournalFormat.putValueSummary(detail, valueSummary)
+        logOutbound(source, "rhmi_setProperty", detail)
+    }
+
+    fun logRhmiTriggerEvent(source: String, handle: Int?, eventId: Int, args: Map<*, *>) {
+        if (!enabled()) {
+            return
+        }
+        val detail = JSONObject()
+            .put("handle", handle ?: -1)
+            .put("eventId", eventId)
+            .put("argKeys", args.keys.take(32).joinToString(","))
+        logOutbound(source, "rhmi_triggerEvent", detail)
+    }
+
+    fun logRhmiOnHmiEvent(
+        handle: Int?,
+        ident: String?,
+        componentId: Int?,
+        propertyId: Int?,
+        args: Map<*, *>?,
+    ) {
+        if (!enabled()) {
+            return
+        }
+        val detail = JSONObject()
+            .put("handle", handle ?: -1)
+            .put("ident", ident ?: "")
+            .put("componentId", componentId ?: -1)
+            .put("propertyId", propertyId ?: -1)
+        if (args != null) {
+            detail.put("argKeys", args.keys.take(24).joinToString(","))
+        }
+        logInbound("hu_callback", "rhmi_onHmiEvent", detail)
+    }
+
     fun logRhmiCheckResourceRequest(
         source: String,
         handle: Int?,

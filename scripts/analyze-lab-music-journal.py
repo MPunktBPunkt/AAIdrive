@@ -31,6 +31,9 @@ def setdata_stats(events: list[dict]) -> None:
         by_source[ev.get("source", "?")] += 1
         detail = ev.get("detail") or {}
         kind = detail.get("valueKind")
+        if kind == "dataTable":
+            by_kind["dataTable"] += 1
+            continue
         if not kind and "value" in detail:
             val = str(detail.get("value", ""))
             if val.startswith("bytes:"):

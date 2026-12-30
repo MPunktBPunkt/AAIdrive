@@ -48,7 +48,21 @@ Optional `FLAVOR=gmapNonalyticsFull` + Maps-Key für `screen-mirror-journal.json
 
 ## Log-Tiefe (labdbg)
 
-Alles landet in `files/lab/remoting-journal.jsonl` (SFTP-Upload mit **Lab-Diagnose senden**), plus RHMI-Blobs unter `rhmi/`, SAS unter `sas-wire/`.
+Alles landet in `files/lab/remoting-journal.jsonl` (SFTP-Upload mit **Lab-Diagnose senden**), plus RHMI-Blobs unter `rhmi/`, SAS unter `sas-wire/`, optional `screen-mirror-journal.jsonl` (nur **gmap**-Flavor mit MapApp — `nomap` loggt Karten-Frames nicht, PiDrive-/RHMI-JPEG-Spiegelung nutzt weiterhin `rhmi_setData` mit `valueKind=bytes`).
+
+### Dynamische RHMI-Inhalte (Browse, Cover, Listen)
+
+| Signal | Journal | Hinweis |
+|--------|---------|---------|
+| Listen-Zeilen / Tabellen | `rhmi_setData`, `valueKind=dataTable` | `tableFromRow`, `tableNumRows`, `tableTotalRows`, Spalten — **keine Zelltexte** |
+| Cover / Icons | `rhmi_setData`, `valueKind=bytes` | nur `byteLength` |
+| Spaltenbreite / Selection | `rhmi_setProperty` | seit labdbg-Etch-Fix |
+| Fokus / State-Wechsel | `rhmi_triggerEvent`, strukturiertes `rhmi_onActionEvent` / `rhmi_onHmiEvent` | `actionKey` aus DESCRIPTION |
+| Fahrzeug-CDS | `cds_onPropertyChangedEvent` | GPS/Zähler etc. **unterdrückt**, `hmi.graphicalContext` bleibt |
+
+**Bug (bis Fix `LabRhmiEtch`):** Der Journal-`BMWRemotingServer`-Proxy war **kein** `RemoteBMWRemotingServer` → Musik nutzte synchrones Etch **ohne** `rhmi_bg`-`setData`-Zeilen trotz sichtbarer HU-Updates. Feld-Journale ab ~15.12. mit **0** `rhmi_setData` im live-Journal, obwohl Aktionen liefen — nach **Lab-Update** kurz blättern und `grep rhmi_setData` auf dem Gerät prüfen.
+
+**Screen mirroring:** `LabScreenMirrorLog` in `FrameUpdater` / `MapAppService` (gmap) → `screen-mirror-journal.jsonl` (`frame_sent`, Abmessungen, `compressedBytes`). RHMI-Spiegelung ohne Maps-Flavor: über `rhmi_setData`-Bytes auf Map-/Mirror-Modellen im **remoting**-Journal.
 
 **Datenschutz (Journal):** Keine Cover-/JPEG-Bytes, kein Base64, keine Titel/Suchstrings, keine SAS-PKCS#7-Rohbytes, keine CDS-Werte. Erlaubt: Längen, SHA-/MD5-Präfixe, Modell-IDs, Aktions-IDs, `actionKey` aus DESCRIPTION (ohne UI-Text).
 
@@ -79,7 +93,8 @@ Alles landet in `files/lab/remoting-journal.jsonl` (SFTP-Upload mit **Lab-Diagno
 | `source` | `rhmi_bg` (async `_begin_rhmi_setData`), `rhmi_sync` (synchroner Server-Proxy), ggf. `music`/`carprober` |
 | `detail.handle` | RHMI-Handle |
 | `detail.modelId` | Modell-ID |
-| `detail.valueKind` | `int` \| `bool` \| `string` \| `bytes` \| `resourceId` \| `other` |
+| `detail.valueKind` | `int` \| `bool` \| `string` \| `bytes` \| `resourceId` \| `dataTable` \| `other` |
+| `detail.table*` | bei `dataTable`: Fenster in virtuellen Listen (`fromRow`, `numRows`, `totalRows`, …) |
 | `detail.byteLength` | nur bei `bytes` (Cover-JPEG → Länge, **kein Inhalt**) |
 | `detail.stringLength` | nur bei `string` (**kein Klartext**) |
 | `detail.resourceId` / `detail.intValue` / `detail.boolValue` | skalare Werte |

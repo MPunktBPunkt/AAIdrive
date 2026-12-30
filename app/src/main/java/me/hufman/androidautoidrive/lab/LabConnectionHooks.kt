@@ -7,4 +7,6 @@ import de.bmw.idrive.BMWRemotingServer
 object LabConnectionHooks {
     var wrapClient: ((BMWRemotingClient) -> BMWRemotingClient)? = null
     var wrapServer: ((BMWRemotingServer) -> BMWRemotingServer)? = null
+    /** Inverts [wrapServer] so RHMI can use [RemoteBMWRemotingServer] async Etch again. */
+    var unwrapServer: ((BMWRemotingServer) -> BMWRemotingServer)? = null
 }
