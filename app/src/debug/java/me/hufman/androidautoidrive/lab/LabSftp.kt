@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets
 object LabDistPaths {
     const val ROOT = "idrive-lab"
     const val INBOX = "$ROOT/inbox"
+    const val CAPTURES_INBOX = "$INBOX/aaidrive-captures"
     const val REMOTE_APK = "$ROOT/dist/AAIdrive-labdbg-debug.apk"
 }
 

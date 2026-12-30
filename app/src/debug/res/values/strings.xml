@@ -13,4 +13,12 @@
     <string name="lab_update_save">Speichern</string>
     <string name="lab_update_test">Test</string>
     <string name="lab_update_working">Verbindung…</string>
+    <string name="lab_capture_heading">Research Capture</string>
+    <string name="lab_capture_id_hint">Capture-ID (optional)</string>
+    <string name="lab_capture_comment_hint">Kommentar / Mission</string>
+    <string name="lab_capture_start">START</string>
+    <string name="lab_capture_stop">STOP</string>
+    <string name="lab_capture_observation_hint">HU-Beobachtung (HUMAN_OBSERVED)</string>
+    <string name="lab_capture_observe">Beobachtung speichern</string>
+    <string name="lab_capture_send">Capture zum Research-Host senden</string>
 </resources>

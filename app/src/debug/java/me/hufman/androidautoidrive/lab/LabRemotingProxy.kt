@@ -1,6 +1,7 @@
 package me.hufman.androidautoidrive.lab
 
 import de.bmw.idrive.BMWRemotingClient
+import org.json.JSONObject
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
@@ -38,14 +39,52 @@ object LabRemotingProxy {
                 "rhmi_onHmiEvent" -> logHmiEvent(args)
                 "cds_onPropertyChangedEvent" -> maybeLogCds(args)
                 else -> if (name in loggedCallbacks) {
-                    LabRemotingLog.logInbound(
-                        "hu_callback",
-                        name,
-                        LabRemotingLog.detailFromArgs(name, args),
-                    )
+                    logInbound(name, args)
                 }
             }
+            if (ResearchCapture.isRecording() && isInboundWire(name) && name !in setOf(
+                    "rhmi_onActionEvent",
+                    "rhmi_onHmiEvent",
+                    "cds_onPropertyChangedEvent",
+                )
+            ) {
+                captureInbound(name, args)
+            }
             return method.invoke(delegate, *(args ?: emptyArray()))
+        }
+
+        private fun isInboundWire(name: String): Boolean {
+            return name.startsWith("rhmi_") ||
+                name.startsWith("am_") ||
+                name.startsWith("av_") ||
+                name.startsWith("cds_")
+        }
+
+        private fun captureInbound(name: String, args: Array<out Any?>?) {
+            val detail = ResearchCaptureValueCodec.encodeArgs(name, args)
+            when {
+                name.startsWith("am_") -> ResearchCapture.recordAmCall(name, detail)
+                name.startsWith("av_") -> ResearchCapture.recordAvCall(name, detail)
+                else -> ResearchCapture.recordRhmiCall(
+                    "inbound",
+                    "HU_CALLBACK",
+                    name,
+                    "hu_callback",
+                    detail,
+                    ResearchCapture.currentSession()?.newCorrelation("HU"),
+                )
+            }
+        }
+
+        private fun logInbound(name: String, args: Array<out Any?>?) {
+            if (ResearchCapture.isRecording()) {
+                captureInbound(name, args)
+            }
+            LabRemotingLog.logInbound(
+                "hu_callback",
+                name,
+                LabRemotingLog.detailFromArgs(name, args),
+            )
         }
 
         private fun logActionEvent(args: Array<out Any?>?) {
@@ -62,6 +101,23 @@ object LabRemotingProxy {
                     "eventId", "event" -> if (value is Number) eventId = value.toInt()
                 }
             }
+            ResearchCaptureAckTracker.onActionReceived(handle, actionId)
+            if (ResearchCapture.isRecording()) {
+                val detail = JSONObject()
+                    .put("handle", handle ?: -1)
+                    .put("ident", ident ?: "")
+                    .put("actionId", actionId ?: -1)
+                    .put("actionKey", LabRhmiActionRegistry.lookup(actionId))
+                    .put("args", ResearchCaptureValueCodec.encodeArgs("rhmi_onActionEvent", arrayOf(mapArgs)))
+                ResearchCapture.recordRhmiCall(
+                    "inbound",
+                    "HU_CALLBACK",
+                    "rhmi_onActionEvent",
+                    "hu_callback",
+                    detail,
+                    ResearchCapture.currentSession()?.newCorrelation("HU"),
+                )
+            }
             LabRemotingLog.logRhmiOnActionEvent(handle, ident, actionId, componentId, eventId, mapArgs)
         }
 
@@ -72,6 +128,22 @@ object LabRemotingProxy {
             val propertyId = args?.getOrNull(3) as? Int
             @Suppress("UNCHECKED_CAST")
             val mapArgs = args?.getOrNull(4) as? MutableMap<*, *>
+            if (ResearchCapture.isRecording()) {
+                val detail = JSONObject()
+                    .put("handle", handle ?: -1)
+                    .put("ident", ident ?: "")
+                    .put("componentId", componentId ?: -1)
+                    .put("propertyId", propertyId ?: -1)
+                    .put("args", ResearchCaptureValueCodec.encodeArgs("rhmi_onHmiEvent", arrayOf(mapArgs)))
+                ResearchCapture.recordRhmiCall(
+                    "inbound",
+                    "HU_CALLBACK",
+                    "rhmi_onHmiEvent",
+                    "hu_callback",
+                    detail,
+                    null,
+                )
+            }
             LabRemotingLog.logRhmiOnHmiEvent(handle, ident, componentId, propertyId, mapArgs)
         }
 
@@ -80,11 +152,19 @@ object LabRemotingProxy {
             if (!LabRemotingCdsFilter.shouldLogProperty(propertyId)) {
                 return
             }
-            LabRemotingLog.logInbound(
-                "hu_callback",
-                "cds_onPropertyChangedEvent",
-                LabRemotingLog.detailFromArgs("cds_onPropertyChangedEvent", args),
-            )
+            val detail = if (ResearchCapture.isRecording()) {
+                ResearchCaptureValueCodec.encodeArgs("cds_onPropertyChangedEvent", args)
+            } else {
+                LabRemotingLog.detailFromArgs("cds_onPropertyChangedEvent", args)
+            }
+            ResearchCapture.recordCds(propertyId, detail)
+            if (!ResearchCapture.isRecording()) {
+                LabRemotingLog.logInbound(
+                    "hu_callback",
+                    "cds_onPropertyChangedEvent",
+                    detail,
+                )
+            }
         }
     }
 }

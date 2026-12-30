@@ -94,6 +94,70 @@ class LabUpdateActivity : AppCompatActivity() {
             }
         }
 
+        val captureIdField = findViewById<TextInputEditText>(R.id.lab_capture_id)
+        val captureCommentField = findViewById<TextInputEditText>(R.id.lab_capture_comment)
+        val captureObservationField = findViewById<TextInputEditText>(R.id.lab_capture_observation)
+
+        findViewById<Button>(R.id.lab_capture_start).setOnClickListener {
+            if (ResearchCapture.state == ResearchCapture.State.RUNNING) {
+                status.text = "Capture läuft bereits."
+                return@setOnClickListener
+            }
+            val comment = captureCommentField.text?.toString().orEmpty().ifBlank { "research capture" }
+            val id = captureIdField.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            val captureId = ResearchCapture.start(
+                this,
+                ResearchCapture.StartConfig(
+                    comment = comment,
+                    captureId = id,
+                ),
+            )
+            status.text = "Capture gestartet: $captureId"
+        }
+
+        findViewById<Button>(R.id.lab_capture_stop).setOnClickListener {
+            if (ResearchCapture.state != ResearchCapture.State.RUNNING) {
+                status.text = "Kein laufender Capture."
+                return@setOnClickListener
+            }
+            val result = ResearchCapture.stop()
+            status.text = "Capture gestoppt: ${result?.captureId} — Bundle SHA-256 ${result?.bundleSha256?.take(16)}…"
+        }
+
+        findViewById<Button>(R.id.lab_capture_observe).setOnClickListener {
+            val text = captureObservationField.text?.toString().orEmpty().trim()
+            if (text.isEmpty()) {
+                status.text = "Beobachtungstext eingeben."
+                return@setOnClickListener
+            }
+            if (ResearchCapture.state != ResearchCapture.State.RUNNING) {
+                status.text = "Beobachtung nur während laufendem Capture."
+                return@setOnClickListener
+            }
+            ResearchCapture.recordObservation(text)
+            captureObservationField.text?.clear()
+            status.text = "Beobachtung gespeichert (HUMAN_OBSERVATION)."
+        }
+
+        findViewById<Button>(R.id.lab_capture_send).setOnClickListener {
+            if (ResearchCapture.state == ResearchCapture.State.RUNNING) {
+                status.text = "Zuerst STOP drücken."
+                return@setOnClickListener
+            }
+            val root = ResearchCaptureSession.capturesRoot(this)
+            val latest = root.listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.lastModified() }
+            if (latest == null) {
+                status.text = "Kein Capture-Bundle auf dem Telefon."
+                return@setOnClickListener
+            }
+            runSftp(status) { channel ->
+                channel.ensureLabDrop()
+                val remoteDir = "${LabDistPaths.CAPTURES_INBOX}/${latest.name}"
+                uploadCaptureDir(channel, latest, remoteDir)
+                "Capture gesendet → $remoteDir"
+            }
+        }
+
         findViewById<Button>(R.id.lab_fetch_update).setOnClickListener {
             runSftp(status) { channel ->
                 val destination = File(cacheDir, "updates/AAIdrive-labdbg-debug.apk")
@@ -107,6 +171,13 @@ class LabUpdateActivity : AppCompatActivity() {
                 }
                 LabApkInstall.start(this, destination)
             }
+        }
+    }
+
+    private fun uploadCaptureDir(channel: com.jcraft.jsch.ChannelSftp, local: File, remoteDir: String) {
+        local.walkTopDown().filter { it.isFile }.forEach { file ->
+            val rel = file.relativeTo(local).path.replace('\\', '/')
+            channel.putFile("$remoteDir/$rel", file)
         }
     }
 

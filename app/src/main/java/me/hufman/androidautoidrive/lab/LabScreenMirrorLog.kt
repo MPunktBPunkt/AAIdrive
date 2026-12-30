@@ -4,14 +4,21 @@ import org.json.JSONObject
 
 /** VirtualDisplay / map frame pipeline (screen mirroring to the HU). */
 object LabScreenMirrorLog {
-    fun frameSent(width: Int, height: Int, compressedBytes: Int, destination: String) {
+    private var frameSequence = 0
+
+    fun frameSent(width: Int, height: Int, compressedBytes: Int, destination: String, jpeg: ByteArray? = null) {
+        val frameId = ++frameSequence
+        if (ResearchCapture.isRecording() && jpeg != null) {
+            ResearchCapture.recordMirrorFrame(width, height, jpeg, frameId = frameId)
+        }
         LabRemotingLog.logScreenMirror(
             "frame_sent",
             JSONObject()
                 .put("bitmapW", width)
                 .put("bitmapH", height)
                 .put("compressedBytes", compressedBytes)
-                .put("destination", destination),
+                .put("destination", destination)
+                .put("frameId", frameId),
         )
     }
 

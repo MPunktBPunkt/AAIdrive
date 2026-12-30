@@ -16,6 +16,7 @@ object LabEtch {
             client
         }
         LabRemotingLog.logConnectionOpen(host, port)
+        ResearchCapture.recordConnection(host, port)
         val server = IDriveConnection.getEtchConnection(host, port, callback)
         return LabConnectionHooks.wrapServer?.invoke(server) ?: server
     }

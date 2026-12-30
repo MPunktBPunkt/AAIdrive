@@ -316,8 +316,16 @@ object LabRemotingLog {
     }
 
     private fun emitRemoting(event: JSONObject) {
+        if (!enabled()) {
+            return
+        }
         Log.i(TAG, event.toString())
-        journal?.appendRemoting(event)
+        if (ResearchCapture.isRecording()) {
+            ResearchCapture.ingestRemotingEvent(event)
+        }
+        if (!ResearchCapture.isRecording()) {
+            journal?.appendRemoting(event)
+        }
     }
 
     private fun baseEvent(type: String, source: String): JSONObject {

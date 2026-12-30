@@ -5,6 +5,9 @@ import de.bmw.idrive.RemoteBMWRemotingServer
 import de.bmw.idrive.ValueFactoryBMWRemoting
 import io.bimmergestalt.idriveconnectkit.rhmi.*
 import me.hufman.androidautoidrive.lab.LabRemotingLog
+import me.hufman.androidautoidrive.lab.ResearchCapture
+import me.hufman.androidautoidrive.lab.ResearchCaptureValueCodec
+import org.json.JSONObject
 import org.apache.etch.bindings.java.support.Mailbox
 import java.lang.Exception
 import java.util.*
@@ -70,7 +73,7 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 			modelData.remove(modelId)
 		}
 		if (ignoreUpdates) return
-		LabRemotingLog.logRhmiSetData("rhmi_bg", rhmiHandle, modelId, value)
+		logRhmiBgSetData(modelId, value)
 		// wait for previous sets of this model to finish
 		fence(synchronized(this) { pendingModels[modelId] })
 
@@ -93,7 +96,7 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 	override fun setProperty(componentId: Int, propertyId: Int, value: Any?) {
 		propertyData.getOrPut(componentId){HashMap()}[propertyId] = value
 		if (ignoreUpdates) return
-		LabRemotingLog.logRhmiSetProperty("rhmi_bg", componentId, propertyId, value)
+		logRhmiBgSetProperty(componentId, propertyId, value)
 		val propertyValue = HashMap<Int, Any?>()
 		propertyValue[0] = value
 		val mailbox = synchronized(remoteServer) {
@@ -104,7 +107,7 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 	override fun getProperty(componentId: Int, propertyId: Int): Any? = propertyData[componentId]?.get(propertyId)
 
 	override fun triggerHMIEvent(eventId: Int, args: Map<Any, Any?>) {
-		LabRemotingLog.logRhmiTriggerEvent("rhmi_bg", rhmiHandle, eventId, args)
+		logRhmiBgTrigger(eventId, args)
 		fence()
 		val mailbox = synchronized(remoteServer) {
 			this.remoteServer._async._begin_rhmi_triggerEvent(rhmiHandle, eventId, args)
@@ -143,5 +146,74 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 				Thread.sleep(delay)    // wait for any pending setData to reach the car
 			}
 		}
+	}
+
+	private fun logRhmiBgSetData(modelId: Int, value: Any?) {
+		if (ResearchCapture.isRecording()) {
+			val detail = JSONObject()
+				.put("handle", rhmiHandle)
+				.put("modelId", modelId)
+				.put(
+					"value",
+					ResearchCaptureValueCodec.encodeValue(
+						value,
+						ResearchCapture.currentSession()?.artifacts,
+						"bg-m$modelId",
+					),
+				)
+			ResearchCapture.recordRhmiCall(
+				"outbound",
+				"ASYNC_BG",
+				"rhmi_setData",
+				"rhmi_bg",
+				detail,
+				ResearchCapture.currentSession()?.newCorrelation("RHMI"),
+			)
+		}
+		LabRemotingLog.logRhmiSetData("rhmi_bg", rhmiHandle, modelId, value)
+	}
+
+	private fun logRhmiBgSetProperty(componentId: Int, propertyId: Int, value: Any?) {
+		if (ResearchCapture.isRecording()) {
+			val detail = JSONObject()
+				.put("handle", rhmiHandle)
+				.put("componentId", componentId)
+				.put("propertyId", propertyId)
+				.put(
+					"value",
+					ResearchCaptureValueCodec.encodeValue(
+						value,
+						ResearchCapture.currentSession()?.artifacts,
+						"bg-p$propertyId",
+					),
+				)
+			ResearchCapture.recordRhmiCall(
+				"outbound",
+				"ASYNC_BG",
+				"rhmi_setProperty",
+				"rhmi_bg",
+				detail,
+				null,
+			)
+		}
+		LabRemotingLog.logRhmiSetProperty("rhmi_bg", componentId, propertyId, value)
+	}
+
+	private fun logRhmiBgTrigger(eventId: Int, args: Map<Any, Any?>) {
+		if (ResearchCapture.isRecording()) {
+			val detail = JSONObject()
+				.put("handle", rhmiHandle)
+				.put("eventId", eventId)
+				.put("args", ResearchCaptureValueCodec.encodeArgs("trigger", arrayOf(args)))
+			ResearchCapture.recordRhmiCall(
+				"outbound",
+				"ASYNC_BG",
+				"rhmi_triggerEvent",
+				"rhmi_bg",
+				detail,
+				null,
+			)
+		}
+		LabRemotingLog.logRhmiTriggerEvent("rhmi_bg", rhmiHandle, eventId, args)
 	}
 }

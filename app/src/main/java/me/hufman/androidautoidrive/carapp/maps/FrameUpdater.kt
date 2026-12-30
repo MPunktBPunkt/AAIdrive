@@ -74,7 +74,7 @@ class FrameUpdater(val display: VirtualDisplayScreenCapture, val modeListener: F
 			null -> "none"
 			else -> destination.javaClass.simpleName
 		}
-		LabScreenMirrorLog.frameSent(bitmap.width, bitmap.height, imageData.size, destLabel)
+		LabScreenMirrorLog.frameSent(bitmap.width, bitmap.height, imageData.size, destLabel, imageData)
 		try {
 			val destination = this.destination
 			if (destination is RHMIModel.RaImageModel) {

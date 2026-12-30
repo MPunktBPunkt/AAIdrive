@@ -80,6 +80,7 @@ android {
 
         buildConfigField "boolean", "SAS_WIRE_DEBUG", "false"
         buildConfigField "boolean", "SAS_USE_RELEASE_OEM_PACKAGE", "false"
+        buildConfigField "String", "LAB_GIT_COMMIT", '"' + (grgit != null ? grgit.head().abbreviatedId : "unknown") + '"'
     }
 
     signingConfigs {
@@ -148,6 +149,7 @@ android {
         animationsDisabled = true
         unitTests {
             includeAndroidResources = true
+            returnDefaultValues = true
             all {
                 testLogging {
                     exceptionFormat = 'full'

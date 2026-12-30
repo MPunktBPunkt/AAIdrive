@@ -46,6 +46,10 @@ Optional `FLAVOR=gmapNonalyticsFull` + Maps-Key für `screen-mirror-journal.json
 3. **Genau eine** **Lab-Diagnose senden** **nach Fahrtende** (Journals rotieren danach).
 4. Mehrfach-Senden während der Fahrt nur für Rotations-Tests; sonst gehen `rhmi_setData`-Zeilen in `upload-archive/` und Tagesfilter werden unübersichtlich.
 
+## Research Capture (empfohlen für Feld-Forschung)
+
+Vollständige Wire-Evidence mit START/STOP: siehe [AAIDRIVE-RESEARCH-CAPTURE.md](lab/AAIDRIVE-RESEARCH-CAPTURE.md). Legacy `remoting-journal.jsonl` bleibt für ältere Auswerter; während eines aktiven Captures geht der Fokus auf `files/lab/captures/<captureId>/capture.jsonl`.
+
 ## Log-Tiefe (labdbg)
 
 Alles landet in `files/lab/remoting-journal.jsonl` (SFTP-Upload mit **Lab-Diagnose senden**), plus RHMI-Blobs unter `rhmi/`, SAS unter `sas-wire/`, optional `screen-mirror-journal.jsonl` (nur **gmap**-Flavor mit MapApp — `nomap` loggt Karten-Frames nicht, PiDrive-/RHMI-JPEG-Spiegelung nutzt weiterhin `rhmi_setData` mit `valueKind=bytes`).
