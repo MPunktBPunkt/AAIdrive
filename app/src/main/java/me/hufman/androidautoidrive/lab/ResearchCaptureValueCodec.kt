@@ -68,12 +68,11 @@ object ResearchCaptureValueCodec {
         data.type?.name?.let { root.put("resourceDataType", it) }
         val bytes = data.data
         if (bytes != null) {
-            root.put("byteLength", bytes.size)
-            root.put("sha256", sha256Hex(bytes))
+            ResearchCaptureBinaryClassifier.enrichMetadata(bytes, root)
             artifactWriter?.writeBytes("$prefix-resource-data.bin", bytes)?.let { path ->
                 root.put("artifactPath", path)
             }
-            detectImageMeta(bytes, root)
+            logBinaryPayload(bytes, "resourceData", artifactWriter, prefix, root)
         }
         return root
     }
@@ -85,14 +84,53 @@ object ResearchCaptureValueCodec {
     ): JSONObject {
         val root = JSONObject()
         root.put("valueKind", "bytes")
-        root.put("byteLength", bytes.size)
-        root.put("sha256", sha256Hex(bytes))
-        detectImageMeta(bytes, root)
+        ResearchCaptureBinaryClassifier.enrichMetadata(bytes, root)
         artifactWriter?.writeBytes("$prefix.bin", bytes)?.let { path ->
             root.put("artifactPath", path)
         }
+        logBinaryPayload(bytes, "bytes", artifactWriter, prefix, root)
         return root
     }
+
+    private fun logBinaryPayload(
+        bytes: ByteArray,
+        valueKind: String,
+        artifactWriter: ResearchCaptureArtifactWriter?,
+        prefix: String,
+        encoded: JSONObject,
+    ) {
+        if (artifactWriter == null) {
+            return
+        }
+        val handle = parseHandleFromPrefix(prefix)
+        val modelId = parseModelFromPrefix(prefix)
+        ResearchCapture.recordBinaryPayload(
+            source = prefix,
+            layer = "value_codec",
+            valueKind = valueKind,
+            bytes = bytes,
+            handle = handle,
+            modelId = modelId,
+            artifactPath = encoded.optString("artifactPath").takeIf { it.isNotBlank() },
+            mime = encoded.optString("mime").takeIf { it.isNotBlank() },
+            width = encoded.optInt("width").takeIf { it > 0 },
+            height = encoded.optInt("height").takeIf { it > 0 },
+        )
+    }
+
+    private fun parseModelFromPrefix(prefix: String): Int? {
+        val patterns = listOf(
+            Regex("""(?:setData|bg)-m(\d+)"""),
+            Regex("""m(\d+)"""),
+        )
+        for (pattern in patterns) {
+            val match = pattern.find(prefix) ?: continue
+            return match.groupValues.getOrNull(1)?.toIntOrNull()
+        }
+        return null
+    }
+
+    private fun parseHandleFromPrefix(prefix: String): Int? = null
 
     fun detectImageMeta(bytes: ByteArray, target: JSONObject) {
         if (bytes.size < 4) {

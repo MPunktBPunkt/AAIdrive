@@ -19,6 +19,7 @@ class ResearchCaptureSession(
     val experimentId: String?,
     val timestampStart: String,
     private val mirrorPolicy: ResearchCaptureMirrorPolicy,
+    private val captureMode: ResearchCaptureMode,
 ) {
     val artifacts: ResearchCaptureArtifactWriter = ResearchCaptureArtifactWriter(bundleRoot)
     val mirrorSampler = ResearchCaptureMirrorSampler(mirrorPolicy)
@@ -100,6 +101,7 @@ class ResearchCaptureSession(
         json.put("flavor", BuildConfig.FLAVOR ?: "")
         json.put("gitCommit", ResearchCapture.readGitCommit())
         json.put("mirrorPolicy", mirrorPolicy.id)
+        json.put("captureMode", captureMode.id)
         json.put("eventCount", sequence.get())
         return json
     }

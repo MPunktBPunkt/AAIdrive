@@ -24,6 +24,7 @@ object ResearchCapture {
         val missionId: String? = null,
         val experimentId: String? = null,
         val mirrorPolicy: ResearchCaptureMirrorPolicy = ResearchCaptureMirrorPolicy.ALL,
+        val captureMode: ResearchCaptureMode = ResearchCaptureMode.RESEARCH_CAPTURE,
     )
 
     data class StopResult(
@@ -54,6 +55,11 @@ object ResearchCapture {
             ?: ResearchCaptureSession.generateCaptureId()
         val root = capturesRoot.resolve(id)
         val started = ResearchCaptureSession.isoUtcNow()
+        val mode = config.captureMode
+        val mirrorPolicy = when (mode) {
+            ResearchCaptureMode.MIRROR_CAPTURE -> ResearchCaptureMirrorPolicy.ALL
+            else -> config.mirrorPolicy
+        }
         val newSession = ResearchCaptureSession(
             captureId = id,
             bundleRoot = root,
@@ -61,7 +67,8 @@ object ResearchCapture {
             missionId = config.missionId,
             experimentId = config.experimentId,
             timestampStart = started,
-            mirrorPolicy = config.mirrorPolicy,
+            mirrorPolicy = mirrorPolicy,
+            captureMode = mode,
         )
         session = newSession
         state = State.RUNNING
@@ -81,11 +88,19 @@ object ResearchCapture {
         active.appendCaptureEvent("CAPTURE_STOP") { event ->
             event.put("timestampStop", stopped)
         }
+        val integrity = ResearchCaptureIntegrity.audit(active.bundleRoot)
+        active.bundleRoot.resolve("integrity.json").writeText(integrity.toString(2))
+        val frameStats = ResearchCaptureFrameStats.summarize(active.bundleRoot.resolve("capture.jsonl"))
+        active.bundleRoot.resolve("frame-stats.json").writeText(frameStats.toString(2))
         val metadata = active.buildMetadata(stopped)
+        metadata.put("integrityStatus", integrity.optString("status"))
+        metadata.put("frameStats", frameStats)
         active.bundleRoot.resolve("metadata.json").writeText(metadata.toString(2))
         val summary = active.buildSummary()
         val bundleSha = sha256Directory(active.bundleRoot)
         summary.put("bundleSha256", bundleSha)
+        summary.put("integrityStatus", integrity.optString("status"))
+        summary.put("frameStats", frameStats)
         active.bundleRoot.resolve("summary.json").writeText(summary.toString(2))
         val hash = summary.optString("bundleSha256", bundleSha)
         session = null
@@ -292,6 +307,45 @@ object ResearchCapture {
         session?.appendCaptureEvent("MIRROR_FRAME") { event ->
             event.put("phase", phase)
             event.put("detail", detail)
+        }
+    }
+
+    /**
+     * Transport-oriented binary event (model-agnostic). Complements semantic RHMI_DATA rows.
+     */
+    fun recordBinaryPayload(
+        source: String,
+        layer: String,
+        valueKind: String,
+        bytes: ByteArray,
+        handle: Int? = null,
+        modelId: Int? = null,
+        artifactPath: String? = null,
+        mime: String? = null,
+        width: Int? = null,
+        height: Int? = null,
+        frameId: Int? = null,
+        correlationId: String? = ResearchCaptureCorrelation.get(),
+    ) {
+        if (!isRecording() || bytes.isEmpty()) {
+            return
+        }
+        val kind = ResearchCaptureBinaryClassifier.classifyValueKind(valueKind, bytes)
+        session?.appendCaptureEvent("BINARY_PAYLOAD") { event ->
+            event.put("source", source)
+            event.put("layer", layer)
+            event.put("valueKind", valueKind)
+            event.put("payloadKind", kind.id)
+            event.put("byteLength", bytes.size)
+            event.put("sha256", ResearchCaptureValueCodec.sha256Hex(bytes))
+            handle?.let { event.put("handle", it) }
+            modelId?.let { event.put("modelId", it) }
+            artifactPath?.let { event.put("artifactPath", it) }
+            mime?.let { event.put("mime", it) }
+            width?.let { event.put("width", it) }
+            height?.let { event.put("height", it) }
+            frameId?.let { event.put("frameId", it) }
+            correlationId?.let { event.put("correlationId", it) }
         }
     }
 

@@ -49,9 +49,23 @@ class RHMIApplicationEtchBackground(val remoteServer: RemoteBMWRemotingServer, v
 				val message = p0.read()?.msg
 				val setDataResponse = message?.get(ValueFactoryBMWRemoting._mt_de_bmw_idrive_BMWRemoting__result_rhmi_setData.responseField)
 				if (setDataResponse is Exception) {
-					println("Exception setting data $p1: $setDataResponse")
+					val message = setDataResponse.message ?: setDataResponse.toString()
 					if (p1 is Int) {
 						LabRemotingLog.logRhmiSetData("rhmi_bg", rhmiHandle, p1, null, outcome = "exception")
+						if (ResearchCapture.isRecording()) {
+							ResearchCapture.recordRhmiCall(
+								"outbound",
+								"ASYNC_BG",
+								"rhmi_setData",
+								"rhmi_bg",
+								JSONObject()
+									.put("handle", rhmiHandle)
+									.put("modelId", p1)
+									.put("asyncResult", "exception"),
+								exception = message,
+							)
+							ResearchCapture.recordError("rhmi_bg", message, JSONObject().put("modelId", p1))
+						}
 					}
 				}
 				val setPropertyResponse = message?.get(ValueFactoryBMWRemoting._mt_de_bmw_idrive_BMWRemoting__result_rhmi_setProperty.responseField)

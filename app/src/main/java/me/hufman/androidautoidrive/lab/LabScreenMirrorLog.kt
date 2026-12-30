@@ -6,10 +6,32 @@ import org.json.JSONObject
 object LabScreenMirrorLog {
     private var frameSequence = 0
 
-    fun frameSent(width: Int, height: Int, compressedBytes: Int, destination: String, jpeg: ByteArray? = null) {
+    fun frameSent(
+        width: Int,
+        height: Int,
+        compressedBytes: Int,
+        destination: String,
+        jpeg: ByteArray? = null,
+        modelId: Int? = null,
+    ) {
         val frameId = ++frameSequence
-        if (ResearchCapture.isRecording() && jpeg != null) {
-            ResearchCapture.recordMirrorFrame(width, height, jpeg, frameId = frameId)
+        val correlationId = "MIRROR-$frameId"
+        ResearchCaptureCorrelation.runWith(correlationId) {
+            if (ResearchCapture.isRecording() && jpeg != null) {
+                ResearchCapture.recordMirrorFrame(width, height, jpeg, modelId = modelId, frameId = frameId)
+                ResearchCapture.recordBinaryPayload(
+                    source = "virtual_display",
+                    layer = "frame_updater",
+                    valueKind = "jpeg",
+                    bytes = jpeg,
+                    modelId = modelId,
+                    mime = "image/jpeg",
+                    width = width,
+                    height = height,
+                    frameId = frameId,
+                    correlationId = correlationId,
+                )
+            }
         }
         LabRemotingLog.logScreenMirror(
             "frame_sent",

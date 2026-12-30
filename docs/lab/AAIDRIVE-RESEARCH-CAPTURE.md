@@ -16,6 +16,19 @@ Zentrale Evidence-Schicht für BMW-RHMI-Forschung auf dem Telefon. Ergänzt die 
 
 **Einstellungen → Research-Host (SSH)** (labdbg): Bereich **Research Capture** mit START / STOP / Beobachtung / SFTP-Upload.
 
+### ADB (labdbg, ohne UI-Taps)
+
+```bash
+PKG=me.hufman.androidautoidrive.labdbg
+adb shell am start -a me.hufman.androidautoidrive.lab.action.CAPTURE_START \
+  -n $PKG/me.hufman.androidautoidrive.lab.LabCaptureCommandActivity \
+  --es comment "AM register probe" --es captureId "CAP-20261230-AM-001"
+# … Menü / Musik am Handy nutzen …
+adb shell am start -a me.hufman.androidautoidrive.lab.action.CAPTURE_STOP_SEND \
+  -n $PKG/me.hufman.androidautoidrive.lab.LabCaptureCommandActivity
+adb shell run-as $PKG cat files/lab/capture-cmd-last.txt
+```
+
 ## Architektur
 
 ```
