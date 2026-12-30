@@ -150,11 +150,8 @@ class LabUpdateActivity : AppCompatActivity() {
                 status.text = "Kein Capture-Bundle auf dem Telefon."
                 return@setOnClickListener
             }
-            runSftp(status) { channel ->
-                channel.ensureLabDrop()
-                val remoteDir = "${LabDistPaths.CAPTURES_INBOX}/${latest.name}"
-                uploadCaptureDir(channel, latest, remoteDir)
-                "Capture gesendet → $remoteDir"
+            runIoMessage(status) {
+                LabCaptureUpload.uploadBundle(this@LabUpdateActivity, latest)
             }
         }
 
@@ -174,10 +171,17 @@ class LabUpdateActivity : AppCompatActivity() {
         }
     }
 
-    private fun uploadCaptureDir(channel: com.jcraft.jsch.ChannelSftp, local: File, remoteDir: String) {
-        local.walkTopDown().filter { it.isFile }.forEach { file ->
-            val rel = file.relativeTo(local).path.replace('\\', '/')
-            channel.putFile("$remoteDir/$rel", file)
+    private fun runIoMessage(status: TextView, block: () -> String) {
+        status.text = getString(R.string.lab_update_working)
+        lifecycleScope.launch {
+            val message = withContext(Dispatchers.IO) {
+                try {
+                    block()
+                } catch (error: Exception) {
+                    error.message ?: error.javaClass.simpleName
+                }
+            }
+            status.text = message
         }
     }
 
